@@ -7,7 +7,7 @@ const client = new TwitterApi(process.env.X_ACCESS_TOKEN);
 async function run() {
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite',
       contents: 'AI・業務効率化に関する最新トレンドをGoogle検索し、130文字以内のX投稿文（テキストのみ）を1つ作成してください。',
       config: { tools: [{ googleSearch: {} }], temperature: 0.7 },
     });
