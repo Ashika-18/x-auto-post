@@ -1,0 +1,41 @@
+name: X Trend Auto Post (OAuth 2.0)
+
+on:
+  schedule:
+    - cron: '0 23,10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: コードを取得
+        uses: actions/checkout@v4
+
+      - name: Node.jsのセットアップ
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: ライブラリのインストール
+        run: npm install twitter-api-v2 @google/genai
+
+      - name: トレンド検索＆投稿スクリプトの実行
+        id: run_post
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
+        run: node post.js
+
+      - name: 次回用にRefresh Tokenを自動更新
+        if: steps.run_post.outputs.new_refresh_token != ''
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          NEW_TOKEN: ${{ steps.run_post.outputs.new_refresh_token }}
+        run: |
+          gh secret set X_REFRESH_TOKEN --body "$NEW_TOKEN"

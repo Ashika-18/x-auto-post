@@ -1,0 +1,26 @@
+{
+  "name": "x-auto-post",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ashika-18/x-auto-post.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Ashika-18/x-auto-post/issues"
+  },
+  "homepage": "https://github.com/Ashika-18/x-auto-post#readme",
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "dotenv": "^18.0.10",
+    "twitter-api-v2": "^1.31.0"
+  }
+}
