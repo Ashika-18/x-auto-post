@@ -34,6 +34,7 @@ async function run() {
   try {
     const authClient = new TwitterApi({
       clientId: process.env.X_CLIENT_ID,
+      clientSecret: process.env.X_CLIENT_SECRET,
     });
 
     const { client: loggedClient, refreshToken: newRefreshToken } =
