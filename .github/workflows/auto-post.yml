@@ -1,6 +1,11 @@
 name: X Trend Auto Post
+
 on:
+  schedule:
+    # 毎日 日本時間 8:00 と 19:00 に自動実行（UTC 23:00, 10:00）
+    - cron: '0 23,10 * * *'
   workflow_dispatch:
+
 jobs:
   post:
     runs-on: ubuntu-latest
@@ -10,7 +15,17 @@ jobs:
         with:
           node-version: '20'
       - run: npm install twitter-api-v2 @google/genai
-      - env:
+      - id: run_post
+        env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_CLIENT_ID: ${{ secrets.X_CLIENT_ID }}
+          X_CLIENT_SECRET: ${{ secrets.X_CLIENT_SECRET }}
+          X_REFRESH_TOKEN: ${{ secrets.X_REFRESH_TOKEN }}
         run: node post.js
+      - name: 次回用にRefresh Tokenを自動更新
+        if: steps.run_post.outputs.new_refresh_token != ''
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+          NEW_TOKEN: ${{ steps.run_post.outputs.new_refresh_token }}
+        run: |
+          gh secret set X_REFRESH_TOKEN --body "$NEW_TOKEN"
