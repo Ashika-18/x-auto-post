@@ -1,6 +1,6 @@
 const { GoogleGenAI } = require('@google/genai');
 const { TwitterApi } = require('twitter-api-v2');
-const fs = require('fs');
+const { execSync } = require('child_process');
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
@@ -9,7 +9,7 @@ async function generatePost() {
     '【プロンプトのビフォーアフター】ダメな指示（例：「要約して」）と、神指示（例：「中学生向けに3行の箇条書きで要約して」）を対比させ、出力がどう変わるかを具体的に示す',
     '【そのまま使える実例】メール返信・議事録・企画出しなど特定の場面で、AIに投げる『具体的な指示文』と、実際に返ってくる『出力イメージ』をセットで見せる',
     '【機能×具体例】ChatGPT・Gemini・Claude・NotebookLMなどの特定機能を使い、どんな入力をするとどんなアウトプットが一瞬で作れるかを実例で示す',
-    '【最新AIニュース×活用例】ここ数日の最新AIアップデートや新ツールを1つ挙げ、「〇〇を入力すると△△が作れる」という具体的な使用例を示す'
+    '【時短テクニック×具体例】Excel関数・スプレッドシート・PCショートカット・AI連携で、作業時間を劇的に減らす具体的な手順と出力結果を示す'
   ];
   const selectedPattern = patterns[Math.floor(Math.random() * patterns.length)];
 
@@ -33,7 +33,6 @@ AIに「要約して」と投げるのは損。
     model: 'gemini-3.5-flash-lite',
     contents: prompt,
     config: {
-      tools: [{ googleSearch: {} }],
       temperature: 0.8,
     },
   });
@@ -64,15 +63,21 @@ async function refreshXToken() {
   if (!res.ok) {
     throw new Error(`トークン更新失敗 (${res.status}): ${JSON.stringify(data)}`);
   }
-  return {
-    accessToken: data.access_token,
-    newRefreshToken: data.refresh_token,
-  };
+
+  if (data.refresh_token && process.env.GH_TOKEN) {
+    execSync('gh secret set X_REFRESH_TOKEN', {
+      input: data.refresh_token,
+      stdio: ['pipe', 'inherit', 'inherit'],
+    });
+    console.log('次回用X_REFRESH_TOKENを即座に保存完了！');
+  }
+
+  return data.access_token;
 }
 
 async function run() {
   try {
-    const { accessToken, newRefreshToken } = await refreshXToken();
+    const accessToken = await refreshXToken();
     console.log('Xトークン自動更新成功！');
 
     const loggedClient = new TwitterApi(accessToken);
@@ -88,10 +93,6 @@ async function run() {
 
     const res = await loggedClient.v2.tweet(postText);
     console.log('Xへの投稿成功！ ID:', res.data.id);
-
-    if (process.env.GITHUB_OUTPUT && newRefreshToken) {
-      fs.appendFileSync(process.env.GITHUB_OUTPUT, `new_refresh_token=${newRefreshToken}\n`);
-    }
   } catch (error) {
     console.error('エラー:', error);
     process.exit(1);
