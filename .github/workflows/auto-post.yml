@@ -2,8 +2,9 @@ name: X Trend Auto Post
 
 on:
   schedule:
-    # 毎日 日本時間 8:00 と 20:00 に自動実行（UTC 23:00, 11:00）
-    - cron: '0 23,11 * * *'
+    # 毎日 日本時間 8:13 と 20:13 に自動実行（混雑回避のため分をずらす）
+    - cron: '13 23 * * *'
+    - cron: '13 11 * * *'
   workflow_dispatch:
 
 jobs:
