@@ -11,7 +11,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: npm install twitter-api-v2 @google/genai
+      - run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+      - run: npm install twitter-api-v2 @google/genai sharp
       - id: run_post
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

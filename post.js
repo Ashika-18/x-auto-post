@@ -1,8 +1,13 @@
 const { GoogleGenAI } = require('@google/genai');
 const { TwitterApi } = require('twitter-api-v2');
 const { execSync } = require('child_process');
+const sharp = require('sharp');
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+const SLIDE_WIDTH = 1200;
+const SLIDE_HEIGHT = 675;
+const FONT_STACK = "'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif";
 
 async function generatePost() {
   const patterns = [
@@ -37,6 +42,98 @@ AIに「要約して」と投げるのは損。
     },
   });
   return response.text.trim();
+}
+
+function escapeXml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function stripHashtags(text) {
+  return text.replace(/#[^\s#]+/g, '').replace(/[ \t]+\n/g, '\n').trim();
+}
+
+function wrapLine(text, maxChars) {
+  const chars = [...text];
+  const lines = [];
+  for (let i = 0; i < chars.length; i += maxChars) {
+    lines.push(chars.slice(i, i + maxChars).join(''));
+  }
+  return lines.length ? lines : [''];
+}
+
+function buildSlideLines(postText) {
+  const body = stripHashtags(postText);
+  const sourceLines = body.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const headingSource = sourceLines[0] || body;
+  const restSource = sourceLines.slice(1);
+
+  const headingLines = wrapLine(headingSource, 22);
+  const bodyLines = restSource.flatMap((line) => wrapLine(line, 28));
+  const combined = [
+    ...headingLines.map((text) => ({ text, heading: true })),
+    ...bodyLines.map((text) => ({ text, heading: false })),
+  ];
+
+  if (combined.length <= 7) return combined;
+
+  const clipped = combined.slice(0, 7);
+  const last = clipped[6];
+  const chars = [...last.text];
+  clipped[6] = {
+    ...last,
+    text: `${chars.slice(0, Math.max(chars.length - 1, 0)).join('')}…`,
+  };
+  return clipped;
+}
+
+function buildGridLines() {
+  const lines = [];
+  for (let x = 0; x <= SLIDE_WIDTH; x += 40) {
+    lines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${SLIDE_HEIGHT}" />`);
+  }
+  for (let y = 0; y <= SLIDE_HEIGHT; y += 40) {
+    lines.push(`<line x1="0" y1="${y}" x2="${SLIDE_WIDTH}" y2="${y}" />`);
+  }
+  return lines.join('');
+}
+
+function buildSlideSvg(postText) {
+  const lines = buildSlideLines(postText);
+  const textNodes = lines.map((line, index) => {
+    const y = 210 + index * 52;
+    const fill = line.heading ? '#38bdf8' : '#f8fafc';
+    const weight = line.heading ? '700' : '500';
+    const size = line.heading ? 40 : 32;
+    return `<text x="88" y="${y}" fill="${fill}" font-size="${size}" font-weight="${weight}" font-family="${FONT_STACK}">${escapeXml(line.text)}</text>`;
+  }).join('');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" viewBox="0 0 ${SLIDE_WIDTH} ${SLIDE_HEIGHT}">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b192c"/>
+      <stop offset="100%" stop-color="#112a46"/>
+    </linearGradient>
+  </defs>
+  <rect width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" fill="url(#bg)"/>
+  <g stroke="#38bdf8" stroke-opacity="0.08" stroke-width="1">${buildGridLines()}</g>
+  <rect x="0" y="0" width="12" height="${SLIDE_HEIGHT}" fill="#38bdf8"/>
+  <rect x="88" y="48" width="248" height="42" rx="21" fill="#0f2744" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="212" y="76" text-anchor="middle" fill="#38bdf8" font-size="20" font-weight="700" font-family="${FONT_STACK}">${escapeXml('AI活用・業務効率化')}</text>
+  ${textNodes}
+  <text x="88" y="632" fill="#94a3b8" font-size="22" font-weight="700" font-family="${FONT_STACK}">${escapeXml('AshikaWorks')}</text>
+  <text x="1112" y="632" text-anchor="end" fill="#94a3b8" font-size="20" font-family="${FONT_STACK}">${escapeXml('WEB制作・WordPress・タグ計測')}</text>
+</svg>`;
+}
+
+async function generateSlidePng(postText) {
+  const svg = buildSlideSvg(postText);
+  return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
 async function refreshXToken() {
@@ -91,7 +188,9 @@ async function run() {
       throw new Error(`文字数オーバー: ${postText.length}文字`);
     }
 
-    const res = await loggedClient.v2.tweet(postText);
+    const imageBuffer = await generateSlidePng(postText);
+    const mediaId = await loggedClient.v2.uploadMedia(imageBuffer, { media_type: 'image/png' });
+    const res = await loggedClient.v2.tweet({ text: postText, media: { media_ids: [mediaId] } });
     console.log('Xへの投稿成功！ ID:', res.data.id);
   } catch (error) {
     console.error('エラー:', error);
