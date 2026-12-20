@@ -32,9 +32,15 @@ async function generatePost() {
 
 【投稿本文のルール】
 - 130文字以内（ハッシュタグは1個まで）
+- 1行目は数式や専門用語から始めない。「保存必須」「まだ〇〇してる人必見」のように、読者のメリットが伝わるフックにする
+- 2行目以降に、具体的なビフォー/アフターを短く書く
+- 詳細な手順や数式は本文に詰め込まず、「図解を見て」と添付画像へ誘導する
 - 「質が劇的に上がる」「成果が10倍変わる」「意識が大事」などの抽象的なまとめ・精神論は書かない
-- 必ず「実際の入力例（『』で囲む）」と「それによって得られる具体的な変化・出力結果（→で繋ぐ）」の両方を入れる
-- 読んだ人がそのままコピペして試せる具体性を持たせる
+- 例:
+保存必須。まだ「要約して」とだけ頼んでる人へ。
+Before: 長い説明が返る
+After: 結論と次の行動が3行で返る
+具体例は図解を見て。 #ChatGPT
 
 【図解テンプレートの選び方】
 内容に最も合う templateType を1つ選んでください。
@@ -47,27 +53,30 @@ async function generatePost() {
 - badge: 12文字以内
 - title: 14〜16文字。1文字だけ次の行に送らない
 - summary: 15文字以内の短い1文。省略記号で切らない
-- 英単語は途中で分割しない前提で、短く書く
+- example: そのまま真似できる具体例。短い数式、プロンプト、または操作。28文字以内、1〜2行
+- 各ボックスの文言は1〜2行に収まる短いフレーズにする
+- 「取得」のような熟語や英単語を途中で分けない前提で、短く書く
 - 投稿本文と同じ文章を図解にそのまま貼らない
 
 【before_after の追加ルール】
 - compare.beforeTitle / afterTitle: 各8文字以内
-- compare.beforeText / afterText: 各35文字以内
-- steps: ちょうど3件。heading は12文字以内、detail は28文字以内
-- tips: 2〜3件。各28文字以内
+- compare.beforeText / afterText: 各22文字以内。1〜2行
+- steps: ちょうど3件。heading は10文字以内、detail は18文字以内
+- steps の detail は、初心者でもそのまま真似できる具体的な操作だけにする
+- tips: 2〜3件。各18文字以内
 
 【catalog の追加ルール】
 - items: 3〜5件
-- heading: 12文字以内
-- prompt: 指示例。28文字以内
-- flow: A→B→C の流れ。28文字以内
-- result: 結果。24文字以内
+- heading: 10文字以内
+- prompt: 指示例。22文字以内
+- flow: A→B→C の流れ。18文字以内
+- result: 結果。16文字以内
 
 【comparison の追加ルール】
 - leftTitle / rightTitle: 各10文字以内
 - rows: 4〜5件。特徴・メリット・向いている人・おすすめ度などを並べる
 - label: 8文字以内
-- left / right: 各16文字以内
+- left / right: 各12文字以内。1〜2行
 - おすすめ度は ★ の数で表してよい
 
 【出力形式】
@@ -80,6 +89,7 @@ before_after の例:
     "templateType": "before_after",
     "badge": "Excel・業務効率化",
     "title": "短い大見出しです",
+    "example": "『結論と次の行動を3行で』",
     "compare": {
       "beforeTitle": "従来",
       "beforeText": "従来のやり方",
@@ -103,6 +113,7 @@ catalog の例:
     "templateType": "catalog",
     "badge": "プロンプト集",
     "title": "すぐ使える指示カタログ",
+    "example": "=SUMIF(A:A,\"営業\",B:B)",
     "items": [
       {
         "heading": "議事録",
@@ -122,6 +133,7 @@ comparison の例:
     "templateType": "comparison",
     "badge": "AIツール比較",
     "title": "二つのAIの違いを比較",
+    "example": "『この表を3行で要約して』",
     "leftTitle": "ChatGPT",
     "rightTitle": "Gemini",
     "rows": [
@@ -206,6 +218,7 @@ function normalizeGraphic(graphic) {
     badge: clipText(graphic.badge),
     title: clipText(graphic.title),
     summary: clipText(graphic.summary),
+    example: clipText(graphic.example),
   };
 
   if (templateType === 'catalog') {
@@ -289,6 +302,20 @@ function textLength(value) {
   return [...String(value)].length;
 }
 
+function isKanji(value) {
+  return /[\u4e00-\u9fff]/.test(value);
+}
+
+function buildExampleBlock(example, y, height) {
+  const lines = wrapLine(example, 26);
+  const textY = y + Math.floor(height / 2) - (lines.length - 1) * 16 + 8;
+  return `
+    <rect x="48" y="${y}" width="984" height="${height}" rx="20" fill="#0f2744"/>
+    <text x="76" y="${y + 32}" fill="#fde68a" font-size="18" font-weight="700" font-family="${FONT_STACK}">具体例</text>
+    ${svgLines(lines, 76, textY + 10, 34, `fill="#ffffff" font-size="28" font-weight="700" font-family="${FONT_STACK}"`)}
+  `;
+}
+
 function wrapLine(text, maxChars) {
   const tokens = String(text || '').match(/[A-Za-z0-9]+(?:[._'-][A-Za-z0-9]+)*|\s+|[^A-Za-z0-9\s]/g) || [];
   const lines = [];
@@ -308,6 +335,16 @@ function wrapLine(text, maxChars) {
 
     if (textLength(current + token) <= maxChars) {
       current += token;
+      continue;
+    }
+
+    const currentChars = [...current];
+    const lastChar = currentChars[currentChars.length - 1] || '';
+    if (isKanji(lastChar) && isKanji(token) && currentChars.length > 1) {
+      currentChars.pop();
+      current = currentChars.join('');
+      pushCurrent();
+      current = lastChar + token;
       continue;
     }
 
@@ -366,19 +403,19 @@ function buildBeforeAfterBody(graphic) {
   const afterLines = wrapLine(graphic.compare.afterText, 14);
 
   const stepCards = graphic.steps.map((step, index) => {
-    const y = 590 + index * 118;
-    const detailLines = wrapLine(step.detail, 28);
+    const y = 516 + index * 96;
+    const detailLines = wrapLine(step.detail, 22);
     return `
-      <rect x="48" y="${y}" width="984" height="104" rx="20" fill="#ffffff" stroke="#dbe4f0" stroke-width="2"/>
-      <circle cx="108" cy="${y + 52}" r="28" fill="#1d4ed8"/>
-      <text x="108" y="${y + 60}" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700" font-family="${FONT_STACK}">${step.num}</text>
-      <text x="160" y="${y + 42}" fill="#0f2744" font-size="28" font-weight="700" font-family="${FONT_STACK}">${escapeXml(step.heading)}</text>
-      ${svgLines(detailLines, 160, y + 78, 28, `fill="#334155" font-size="22" font-family="${FONT_STACK}"`)}
+      <rect x="48" y="${y}" width="984" height="86" rx="20" fill="#ffffff" stroke="#dbe4f0" stroke-width="2"/>
+      <circle cx="108" cy="${y + 43}" r="26" fill="#1d4ed8"/>
+      <text x="108" y="${y + 51}" text-anchor="middle" fill="#ffffff" font-size="24" font-weight="700" font-family="${FONT_STACK}">${step.num}</text>
+      <text x="156" y="${y + 36}" fill="#0f2744" font-size="26" font-weight="700" font-family="${FONT_STACK}">${escapeXml(step.heading)}</text>
+      ${svgLines(detailLines, 156, y + 66, 24, `fill="#334155" font-size="20" font-family="${FONT_STACK}"`)}
     `;
   }).join('');
 
   const tipItems = graphic.tips.map((tip, index) => {
-    const y = 1046 + index * 36;
+    const y = 900 + index * 34;
     return `
       <circle cx="84" cy="${y - 8}" r="6" fill="#eab308"/>
       <text x="106" y="${y}" fill="#1e293b" font-size="24" font-family="${FONT_STACK}">${escapeXml(tip)}</text>
@@ -386,33 +423,35 @@ function buildBeforeAfterBody(graphic) {
   }).join('');
 
   return `
-    <rect x="48" y="188" width="430" height="230" rx="24" fill="#ffffff" stroke="#fecaca" stroke-width="3"/>
-    <rect x="48" y="188" width="430" height="58" rx="24" fill="#fee2e2"/>
-    <rect x="48" y="222" width="430" height="24" fill="#fee2e2"/>
-    <text x="263" y="228" text-anchor="middle" fill="#b91c1c" font-size="26" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.compare.beforeTitle)}</text>
-    ${svgLines(beforeLines, 76, 288, 36, `fill="#334155" font-size="24" font-family="${FONT_STACK}"`)}
+    <rect x="48" y="168" width="430" height="168" rx="24" fill="#ffffff" stroke="#fecaca" stroke-width="3"/>
+    <rect x="48" y="168" width="430" height="52" rx="24" fill="#fee2e2"/>
+    <rect x="48" y="196" width="430" height="24" fill="#fee2e2"/>
+    <text x="263" y="204" text-anchor="middle" fill="#b91c1c" font-size="24" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.compare.beforeTitle)}</text>
+    ${svgLines(beforeLines, 76, 256, 32, `fill="#334155" font-size="22" font-family="${FONT_STACK}"`)}
 
-    <circle cx="540" cy="303" r="34" fill="#eab308"/>
-    <text x="540" y="314" text-anchor="middle" fill="#0f2744" font-size="32" font-weight="700" font-family="${FONT_STACK}">→</text>
+    <circle cx="540" cy="252" r="30" fill="#eab308"/>
+    <text x="540" y="262" text-anchor="middle" fill="#0f2744" font-size="28" font-weight="700" font-family="${FONT_STACK}">→</text>
 
-    <rect x="602" y="188" width="430" height="230" rx="24" fill="#ffffff" stroke="#93c5fd" stroke-width="3"/>
-    <rect x="602" y="188" width="430" height="58" rx="24" fill="#dbeafe"/>
-    <rect x="602" y="222" width="430" height="24" fill="#dbeafe"/>
-    <text x="817" y="228" text-anchor="middle" fill="#1d4ed8" font-size="26" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.compare.afterTitle)}</text>
-    ${svgLines(afterLines, 630, 288, 36, `fill="#334155" font-size="24" font-family="${FONT_STACK}"`)}
+    <rect x="602" y="168" width="430" height="168" rx="24" fill="#ffffff" stroke="#93c5fd" stroke-width="3"/>
+    <rect x="602" y="168" width="430" height="52" rx="24" fill="#dbeafe"/>
+    <rect x="602" y="196" width="430" height="24" fill="#dbeafe"/>
+    <text x="817" y="204" text-anchor="middle" fill="#1d4ed8" font-size="24" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.compare.afterTitle)}</text>
+    ${svgLines(afterLines, 630, 256, 32, `fill="#334155" font-size="22" font-family="${FONT_STACK}"`)}
 
-    <text x="48" y="558" fill="#0f2744" font-size="32" font-weight="700" font-family="${FONT_STACK}">3ステップ</text>
+    ${buildExampleBlock(graphic.example, 352, 112)}
+
+    <text x="48" y="500" fill="#0f2744" font-size="28" font-weight="700" font-family="${FONT_STACK}">3ステップ</text>
     ${stepCards}
 
-    <rect x="48" y="964" width="984" height="${graphic.tips.length === 3 ? 188 : 152}" rx="24" fill="#fffbeb" stroke="#facc15" stroke-width="2"/>
-    <text x="76" y="1008" fill="#92400e" font-size="24" font-weight="700" font-family="${FONT_STACK}">知っておきたいポイント</text>
+    <rect x="48" y="816" width="984" height="${graphic.tips.length === 3 ? 168 : 132}" rx="24" fill="#fffbeb" stroke="#facc15" stroke-width="2"/>
+    <text x="76" y="856" fill="#92400e" font-size="24" font-weight="700" font-family="${FONT_STACK}">知っておきたいポイント</text>
     ${tipItems}
   `;
 }
 
 function buildCatalogBody(graphic) {
-  const top = 178;
-  const bottom = 1234;
+  const top = 168;
+  const bottom = 1008;
   const gap = 14;
   const cardHeight = Math.floor((bottom - top - gap * (graphic.items.length - 1)) / graphic.items.length);
 
@@ -431,14 +470,14 @@ function buildCatalogBody(graphic) {
       ${svgLines(flowLines, 84, textTop + 68, 28, `fill="#334155" font-size="22" font-family="${FONT_STACK}"`)}
       ${svgLines(resultLines, 84, textTop + 100, 28, `fill="#1d4ed8" font-size="22" font-weight="700" font-family="${FONT_STACK}"`)}
     `;
-  }).join('');
+  }).join('') + buildExampleBlock(graphic.example, 1024, 210);
 }
 
 function buildComparisonBody(graphic) {
   const top = 188;
   const headerHeight = 72;
   const rowTop = top + headerHeight;
-  const rowHeight = Math.floor((1234 - rowTop) / graphic.rows.length);
+  const rowHeight = Math.floor((1036 - rowTop) / graphic.rows.length);
 
   const rows = graphic.rows.map((row, index) => {
     const y = rowTop + index * rowHeight;
@@ -458,6 +497,7 @@ function buildComparisonBody(graphic) {
     <text x="390" y="${top + 46}" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.leftTitle)}</text>
     <text x="820" y="${top + 46}" text-anchor="middle" fill="#fde68a" font-size="26" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.rightTitle)}</text>
     ${rows}
+    ${buildExampleBlock(graphic.example, 1052, 182)}
   `;
 }
 
@@ -551,6 +591,7 @@ function previewSamples() {
       templateType: 'catalog',
       badge: 'プロンプト集',
       title: 'すぐ使える指示カタログ',
+      example: '=SUMIF(A:A,"営業",B:B)',
       items: [
         {
           heading: '議事録',
@@ -583,6 +624,7 @@ function previewSamples() {
       templateType: 'comparison',
       badge: 'AIツール比較',
       title: '二つのAIの違いを比較',
+      example: '『この表を3行で要約して』',
       leftTitle: 'ChatGPT',
       rightTitle: 'Gemini',
       rows: [
@@ -603,22 +645,23 @@ async function preview() {
     templateType: 'before_after',
     badge: 'プロンプト改善',
     title: '曖昧な指示を具体化する',
+    example: '『結論と次の行動を3行で』',
     compare: {
       beforeTitle: '曖昧な指示',
-      beforeText: '要約してとだけ頼むと不要な情報まで混ざりやすい',
+      beforeText: '要約して、だけだと長くなる',
       afterTitle: '具体的な指示',
-      afterText: '結論と理由と次の行動を指定すると会議資料になる',
+      afterText: '結論と次の行動が3行で返る',
     },
     steps: [
-      { num: 1, heading: '結論を先に', detail: '最初の1行で結論を書くよう指定する' },
-      { num: 2, heading: '理由は3つ', detail: '理由を3つまでに絞って箇条書きにする' },
-      { num: 3, heading: '次の行動', detail: '最後にNextActionを1つ書かせる' },
+      { num: 1, heading: '結論を先に', detail: '1行目に結論を書くと指定' },
+      { num: 2, heading: '理由は3つ', detail: '理由は3つまでと指定' },
+      { num: 3, heading: '次の行動', detail: 'NextActionを1つ書かせる' },
     ],
     tips: [
       '文字数の上限を先に書く',
-      '読み手を会議の参加者と指定する',
+      '読み手を会議の参加者と指定',
     ],
-    summary: '指示の具体化でAIの出力は最適化される',
+    summary: '指示を具体化すると速い',
   };
 
   const outputDir = path.join(__dirname, 'preview');
