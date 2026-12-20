@@ -1,12 +1,16 @@
 const { GoogleGenAI } = require('@google/genai');
 const { TwitterApi } = require('twitter-api-v2');
 const { execSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 const sharp = require('sharp');
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+function getAi() {
+  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+}
 
-const SLIDE_WIDTH = 1200;
-const SLIDE_HEIGHT = 675;
+const SLIDE_WIDTH = 1080;
+const SLIDE_HEIGHT = 1350;
 const FONT_STACK = "'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic', 'Meiryo', sans-serif";
 
 async function generatePost() {
@@ -22,26 +26,122 @@ async function generatePost() {
 あなたはX（旧Twitter）で保存数が伸びるAI・業務効率化アカウントの運用者です。
 今回の切り口：「${selectedPattern}」
 
-【絶対ルール】
-- 130文字以内（ハッシュタグは1個まで）
-- 「質が劇的に上がる」「成果が10倍変わる」「意識が大事」などの抽象的なまとめ・精神論は【1文字も書かないこと】
-- 必ず「実際の入力例（『』で囲む）」と「それによって得られる具体的な変化・出力結果（→で繋ぐ）」の両方を投稿文に入れること
-- 読んだ人がそのままコピペして試せる具体性を持たせること
-- 出力は「投稿するテキストのみ」とし、前置きや解説は一切書かないこと
+投稿本文と、画像用の図解データを別々に作ってください。
+図解は投稿本文の繰り返しではなく、画像だけ見ても内容が分かるインフォグラフィックにしてください。
 
-【理想的な投稿イメージ（この具体度・密度で作ること）】
-AIに「要約して」と投げるのは損。
-『結論→理由3つ→次のアクションの順で、各30字以内でまとめて』と投げるだけで、そのまま会議で使える報告資料が一発で返ってくる。 #ChatGPT
+【投稿本文のルール】
+- 130文字以内（ハッシュタグは1個まで）
+- 「質が劇的に上がる」「成果が10倍変わる」「意識が大事」などの抽象的なまとめ・精神論は書かない
+- 必ず「実際の入力例（『』で囲む）」と「それによって得られる具体的な変化・出力結果（→で繋ぐ）」の両方を入れる
+- 読んだ人がそのままコピペして試せる具体性を持たせる
+
+【図解JSONのルール】
+- badge: カテゴリラベル（例：Excel・業務効率化）。12文字以内
+- title: インパクトのある短い大見出し。22文字以内
+- compare.beforeTitle / afterTitle: 各8文字以内
+- compare.beforeText / afterText: 各36文字以内。従来のやり方と新しいやり方の違いが分かる具体例
+- steps: ちょうど3件。num は 1, 2, 3。heading は12文字以内、detail は28文字以内
+- tips: 2〜3件。各28文字以内
+- summary: 下部に置く1行まとめ。28文字以内
+- 投稿本文と同じ文章を図解にそのまま貼らない
+
+【出力形式】
+次のJSONだけを出力してください。前置き、解説、Markdownのコードフェンスは不要です。
+{
+  "postText": "投稿するテキスト",
+  "graphic": {
+    "badge": "Excel・業務効率化",
+    "title": "短い大見出し",
+    "compare": {
+      "beforeTitle": "従来",
+      "beforeText": "従来のやり方",
+      "afterTitle": "改善後",
+      "afterText": "新しいやり方"
+    },
+    "steps": [
+      { "num": 1, "heading": "手順1", "detail": "具体的な操作" },
+      { "num": 2, "heading": "手順2", "detail": "具体的な操作" },
+      { "num": 3, "heading": "手順3", "detail": "具体的な操作" }
+    ],
+    "tips": ["注意点1", "注意点2"],
+    "summary": "1行まとめ"
+  }
+}
 `;
 
-  const response = await ai.models.generateContent({
+  const response = await getAi().models.generateContent({
     model: 'gemini-3.5-flash-lite',
     contents: prompt,
     config: {
       temperature: 0.8,
+      responseMimeType: 'application/json',
     },
   });
-  return response.text.trim();
+
+  return parseGeneratedPayload(response.text);
+}
+
+function parseGeneratedPayload(raw) {
+  const cleaned = String(raw || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start === -1 || end === -1) {
+    throw new Error('図解JSONを読み取れませんでした');
+  }
+
+  const data = JSON.parse(cleaned.slice(start, end + 1));
+  const postText = String(data.postText || '').trim();
+  const graphic = normalizeGraphic(data.graphic);
+  if (!postText) {
+    throw new Error('投稿文が空です');
+  }
+  return { postText, graphic };
+}
+
+function normalizeGraphic(graphic) {
+  if (!graphic || typeof graphic !== 'object') {
+    throw new Error('図解データがありません');
+  }
+
+  const compare = graphic.compare || {};
+  const steps = Array.isArray(graphic.steps) ? graphic.steps.slice(0, 3) : [];
+  const tips = Array.isArray(graphic.tips)
+    ? graphic.tips.map((tip) => String(tip).trim()).filter(Boolean).slice(0, 3)
+    : [];
+
+  if (steps.length !== 3 || tips.length < 2) {
+    throw new Error('図解データの steps または tips が不足しています');
+  }
+
+  return {
+    badge: clipText(graphic.badge, 12),
+    title: clipText(graphic.title, 22),
+    compare: {
+      beforeTitle: clipText(compare.beforeTitle || '従来', 8),
+      beforeText: clipText(compare.beforeText, 36),
+      afterTitle: clipText(compare.afterTitle || '改善後', 8),
+      afterText: clipText(compare.afterText, 36),
+    },
+    steps: steps.map((step, index) => ({
+      num: index + 1,
+      heading: clipText(step.heading, 12),
+      detail: clipText(step.detail, 28),
+    })),
+    tips: tips.map((tip) => clipText(tip, 28)),
+    summary: clipText(graphic.summary, 28),
+  };
+}
+
+function clipText(value, maxChars) {
+  const chars = [...String(value || '').trim()];
+  if (!chars.length) {
+    throw new Error('図解データに空の項目があります');
+  }
+  if (chars.length <= maxChars) return chars.join('');
+  return `${chars.slice(0, maxChars - 1).join('')}…`;
 }
 
 function escapeXml(value) {
@@ -53,86 +153,91 @@ function escapeXml(value) {
     .replace(/'/g, '&apos;');
 }
 
-function stripHashtags(text) {
-  return text.replace(/#[^\s#]+/g, '').replace(/[ \t]+\n/g, '\n').trim();
-}
-
-function wrapLine(text, maxChars) {
-  const chars = [...text];
+function wrapLine(text, maxChars, maxLines) {
+  const chars = [...String(text || '')];
   const lines = [];
   for (let i = 0; i < chars.length; i += maxChars) {
     lines.push(chars.slice(i, i + maxChars).join(''));
   }
-  return lines.length ? lines : [''];
-}
+  if (!lines.length) return [''];
+  if (lines.length <= maxLines) return lines;
 
-function buildSlideLines(postText) {
-  const body = stripHashtags(postText);
-  const sourceLines = body.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const headingSource = sourceLines[0] || body;
-  const restSource = sourceLines.slice(1);
-
-  const headingLines = wrapLine(headingSource, 22);
-  const bodyLines = restSource.flatMap((line) => wrapLine(line, 28));
-  const combined = [
-    ...headingLines.map((text) => ({ text, heading: true })),
-    ...bodyLines.map((text) => ({ text, heading: false })),
-  ];
-
-  if (combined.length <= 7) return combined;
-
-  const clipped = combined.slice(0, 7);
-  const last = clipped[6];
-  const chars = [...last.text];
-  clipped[6] = {
-    ...last,
-    text: `${chars.slice(0, Math.max(chars.length - 1, 0)).join('')}…`,
-  };
+  const clipped = lines.slice(0, maxLines);
+  const last = [...clipped[maxLines - 1]];
+  clipped[maxLines - 1] = `${last.slice(0, Math.max(last.length - 1, 0)).join('')}…`;
   return clipped;
 }
 
-function buildGridLines() {
-  const lines = [];
-  for (let x = 0; x <= SLIDE_WIDTH; x += 40) {
-    lines.push(`<line x1="${x}" y1="0" x2="${x}" y2="${SLIDE_HEIGHT}" />`);
-  }
-  for (let y = 0; y <= SLIDE_HEIGHT; y += 40) {
-    lines.push(`<line x1="0" y1="${y}" x2="${SLIDE_WIDTH}" y2="${y}" />`);
-  }
-  return lines.join('');
+function svgLines(lines, x, y, lineHeight, attrs) {
+  return lines.map((line, index) => (
+    `<text x="${x}" y="${y + index * lineHeight}" ${attrs}>${escapeXml(line)}</text>`
+  )).join('');
 }
 
-function buildSlideSvg(postText) {
-  const lines = buildSlideLines(postText);
-  const textNodes = lines.map((line, index) => {
-    const y = 210 + index * 52;
-    const fill = line.heading ? '#38bdf8' : '#f8fafc';
-    const weight = line.heading ? '700' : '500';
-    const size = line.heading ? 40 : 32;
-    return `<text x="88" y="${y}" fill="${fill}" font-size="${size}" font-weight="${weight}" font-family="${FONT_STACK}">${escapeXml(line.text)}</text>`;
+function buildInfographicSvg(graphic) {
+  const titleLines = wrapLine(graphic.title, 16, 2);
+  const beforeLines = wrapLine(graphic.compare.beforeText, 14, 4);
+  const afterLines = wrapLine(graphic.compare.afterText, 14, 4);
+  const summaryLines = wrapLine(graphic.summary, 22, 1);
+
+  const stepCards = graphic.steps.map((step, index) => {
+    const y = 700 + index * 118;
+    const detailLines = wrapLine(step.detail, 28, 2);
+    return `
+      <rect x="48" y="${y}" width="984" height="104" rx="20" fill="#ffffff" stroke="#dbe4f0" stroke-width="2"/>
+      <circle cx="108" cy="${y + 52}" r="28" fill="#1d4ed8"/>
+      <text x="108" y="${y + 60}" text-anchor="middle" fill="#ffffff" font-size="26" font-weight="700" font-family="${FONT_STACK}">${step.num}</text>
+      <text x="160" y="${y + 42}" fill="#0f2744" font-size="28" font-weight="700" font-family="${FONT_STACK}">${escapeXml(step.heading)}</text>
+      ${svgLines(detailLines, 160, y + 78, 28, `fill="#334155" font-size="22" font-family="${FONT_STACK}"`)}
+    `;
+  }).join('');
+
+  const tipItems = graphic.tips.map((tip, index) => {
+    const y = 1142 + index * 36;
+    return `
+      <circle cx="84" cy="${y - 8}" r="6" fill="#eab308"/>
+      <text x="106" y="${y}" fill="#1e293b" font-size="24" font-family="${FONT_STACK}">${escapeXml(tip)}</text>
+    `;
   }).join('');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" viewBox="0 0 ${SLIDE_WIDTH} ${SLIDE_HEIGHT}">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b192c"/>
-      <stop offset="100%" stop-color="#112a46"/>
-    </linearGradient>
-  </defs>
-  <rect width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" fill="url(#bg)"/>
-  <g stroke="#38bdf8" stroke-opacity="0.08" stroke-width="1">${buildGridLines()}</g>
-  <rect x="0" y="0" width="12" height="${SLIDE_HEIGHT}" fill="#38bdf8"/>
-  <rect x="88" y="48" width="248" height="42" rx="21" fill="#0f2744" stroke="#38bdf8" stroke-width="1.5"/>
-  <text x="212" y="76" text-anchor="middle" fill="#38bdf8" font-size="20" font-weight="700" font-family="${FONT_STACK}">${escapeXml('AI活用・業務効率化')}</text>
-  ${textNodes}
-  <text x="88" y="632" fill="#94a3b8" font-size="22" font-weight="700" font-family="${FONT_STACK}">${escapeXml('AshikaWorks')}</text>
-  <text x="1112" y="632" text-anchor="end" fill="#94a3b8" font-size="20" font-family="${FONT_STACK}">${escapeXml('WEB制作・WordPress・タグ計測')}</text>
+  <rect width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" fill="#f4f7fb"/>
+  <rect x="0" y="0" width="${SLIDE_WIDTH}" height="16" fill="#1d4ed8"/>
+  <rect x="48" y="48" width="${Math.max(180, [...graphic.badge].length * 28 + 48)}" height="46" rx="23" fill="#1d4ed8"/>
+  <text x="${48 + Math.max(180, [...graphic.badge].length * 28 + 48) / 2}" y="79" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.badge)}</text>
+  ${svgLines(titleLines, 48, 156, 58, `fill="#0f2744" font-size="46" font-weight="700" font-family="${FONT_STACK}"`)}
+
+  <rect x="48" y="250" width="430" height="250" rx="24" fill="#ffffff" stroke="#fecaca" stroke-width="3"/>
+  <rect x="48" y="250" width="430" height="58" rx="24" fill="#fee2e2"/>
+  <rect x="48" y="284" width="430" height="24" fill="#fee2e2"/>
+  <text x="263" y="290" text-anchor="middle" fill="#b91c1c" font-size="26" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.compare.beforeTitle)}</text>
+  ${svgLines(beforeLines, 76, 350, 36, `fill="#334155" font-size="24" font-family="${FONT_STACK}"`)}
+
+  <circle cx="540" cy="375" r="34" fill="#eab308"/>
+  <text x="540" y="386" text-anchor="middle" fill="#0f2744" font-size="32" font-weight="700" font-family="${FONT_STACK}">→</text>
+
+  <rect x="602" y="250" width="430" height="250" rx="24" fill="#ffffff" stroke="#93c5fd" stroke-width="3"/>
+  <rect x="602" y="250" width="430" height="58" rx="24" fill="#dbeafe"/>
+  <rect x="602" y="284" width="430" height="24" fill="#dbeafe"/>
+  <text x="817" y="290" text-anchor="middle" fill="#1d4ed8" font-size="26" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.compare.afterTitle)}</text>
+  ${svgLines(afterLines, 630, 350, 36, `fill="#334155" font-size="24" font-family="${FONT_STACK}"`)}
+
+  <text x="48" y="668" fill="#0f2744" font-size="32" font-weight="700" font-family="${FONT_STACK}">3ステップ</text>
+  ${stepCards}
+
+  <rect x="48" y="1060" width="984" height="${graphic.tips.length === 3 ? 178 : 142}" rx="24" fill="#fffbeb" stroke="#facc15" stroke-width="2"/>
+  <text x="76" y="1104" fill="#92400e" font-size="24" font-weight="700" font-family="${FONT_STACK}">知っておきたいポイント</text>
+  ${tipItems}
+
+  <rect x="0" y="1254" width="${SLIDE_WIDTH}" height="96" fill="#0f2744"/>
+  ${svgLines(summaryLines, 48, 1312, 32, `fill="#ffffff" font-size="26" font-weight="700" font-family="${FONT_STACK}"`)}
+  <text x="1032" y="1312" text-anchor="end" fill="#fde68a" font-size="22" font-weight="700" font-family="${FONT_STACK}">${escapeXml('@Usagino63（AshikaWorks）')}</text>
 </svg>`;
 }
 
-async function generateSlidePng(postText) {
-  const svg = buildSlideSvg(postText);
+async function generateSlidePng(graphic) {
+  const svg = buildInfographicSvg(graphic);
   return sharp(Buffer.from(svg)).png().toBuffer();
 }
 
@@ -179,16 +284,19 @@ async function run() {
 
     const loggedClient = new TwitterApi(accessToken);
 
-    const postText = await generatePost();
+    const { postText, graphic } = await generatePost();
     console.log('--- 生成された投稿文 ---');
     console.log(postText);
     console.log('------------------------');
+    console.log('--- 図解データ ---');
+    console.log(JSON.stringify(graphic, null, 2));
+    console.log('------------------');
 
     if (postText.length > 140) {
       throw new Error(`文字数オーバー: ${postText.length}文字`);
     }
 
-    const imageBuffer = await generateSlidePng(postText);
+    const imageBuffer = await generateSlidePng(graphic);
     const mediaId = await loggedClient.v2.uploadMedia(imageBuffer, { media_type: 'image/png' });
     const res = await loggedClient.v2.tweet({ text: postText, media: { media_ids: [mediaId] } });
     console.log('Xへの投稿成功！ ID:', res.data.id);
@@ -198,4 +306,60 @@ async function run() {
   }
 }
 
-run();
+async function preview() {
+  const sample = {
+    badge: 'Excel・業務効率化',
+    title: '要約指示を変えるだけで使える',
+    compare: {
+      beforeTitle: '従来',
+      beforeText: '「要約して」だけだと、長い文章がそのまま返る',
+      afterTitle: '改善後',
+      afterText: '結論・理由・次の行動を指定すると会議資料になる',
+    },
+    steps: [
+      { num: 1, heading: '結論を先に', detail: '最初の1行で結論を書くよう指定する' },
+      { num: 2, heading: '理由は3つ', detail: '理由を3つまでに絞って箇条書きにする' },
+      { num: 3, heading: '次の行動', detail: '最後に次のアクションを1つ書かせる' },
+    ],
+    tips: [
+      '文字数の上限を先に書く',
+      '読み手を「会議の参加者」と指定する',
+      '出力形式を箇条書きに固定する',
+    ],
+    summary: '指示を具体化すると、そのまま使える資料になる',
+  };
+
+  let graphic = sample;
+  let postText = '（サンプル図解）';
+
+  if (process.env.GEMINI_API_KEY) {
+    const generated = await generatePost();
+    graphic = generated.graphic;
+    postText = generated.postText;
+  }
+
+  const outputDir = path.join(__dirname, 'preview');
+  const outputPath = path.join(outputDir, 'infographic-test.png');
+  fs.mkdirSync(outputDir, { recursive: true });
+  const imageBuffer = await generateSlidePng(graphic);
+  fs.writeFileSync(outputPath, imageBuffer);
+  console.log('投稿文:', postText);
+  console.log('図解データ:', JSON.stringify(graphic, null, 2));
+  console.log('保存先:', outputPath);
+}
+
+if (require.main === module) {
+  if (process.argv.includes('--preview')) {
+    preview().catch((error) => {
+      console.error('エラー:', error);
+      process.exit(1);
+    });
+  } else {
+    run();
+  }
+}
+
+module.exports = {
+  generateSlidePng,
+  parseGeneratedPayload,
+};
