@@ -135,30 +135,56 @@ comparison の例:
 }
 `;
 
-  const response = await getAi().models.generateContent({
-    model: 'gemini-3.5-flash-lite',
-    contents: prompt,
-    config: {
-      temperature: 0.8,
-      responseMimeType: 'application/json',
-    },
-  });
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const response = await getAi().models.generateContent({
+      model: 'gemini-3.5-flash-lite',
+      contents: prompt,
+      config: {
+        temperature: 0.8,
+        responseMimeType: 'application/json',
+      },
+    });
 
-  return parseGeneratedPayload(response.text);
+    try {
+      return parseGeneratedPayload(response.text);
+    } catch (error) {
+      lastError = error;
+      console.error(`図解JSONの取得に失敗しました (${attempt}/3):`, error.message);
+    }
+  }
+
+  throw lastError;
+}
+
+function stripCodeFence(raw) {
+  const text = String(raw || '').trim();
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  return (fenced ? fenced[1] : text)
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
 }
 
 function parseGeneratedPayload(raw) {
-  const cleaned = String(raw || '')
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/, '')
-    .trim();
+  const cleaned = stripCodeFence(raw);
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
   if (start === -1 || end === -1) {
+    console.error('図解JSONを読み取れませんでした。生テキスト:');
+    console.error(raw);
     throw new Error('図解JSONを読み取れませんでした');
   }
 
-  const data = JSON.parse(cleaned.slice(start, end + 1));
+  let data;
+  try {
+    data = JSON.parse(cleaned.slice(start, end + 1));
+  } catch (error) {
+    console.error('図解JSONの解析に失敗しました。生テキスト:');
+    console.error(raw);
+    throw error;
+  }
+
   const postText = String(data.postText || '').trim();
   const graphic = normalizeGraphic(data.graphic);
   if (!postText) {
