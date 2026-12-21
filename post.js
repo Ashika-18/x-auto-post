@@ -9,8 +9,9 @@ function getAi() {
   return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 }
 
-const SLIDE_WIDTH = 1080;
-const SLIDE_HEIGHT = 1350;
+const SLIDE_WIDTH = 1200;
+const SLIDE_HEIGHT = 1500;
+const ITEM_COUNT = 12;
 const FONT_STACK = "'Noto Sans CJK JP', 'Noto Sans JP', sans-serif";
 const VISUAL_TYPES = [
   'table_change',
@@ -74,7 +75,7 @@ PCショートカットやWindowsのキー操作だけの話題は除外して�
 出力は次の短いメモだけにしてください。
 - 話題の機能・ツール名
 - 何が新しいか
-- すぐ使える具体例を3〜6個
+- すぐ使える具体例を8〜12個
 `;
 
   let lastError;
@@ -120,41 +121,42 @@ async function generatePost() {
 ${trendNotes}
 
 投稿本文と、保存版チートシート用の図解データを作ってください。
-図解は1テーマを縦に解説する文章カードではなく、6つのテクニックを一目で見比べられる図鑑にしてください。
+図解は1テーマを縦に解説する文章カードではなく、12個のテクニックを一目で見比べられる高密度な図鑑にしてください。
 定番のショートカット紹介ではなく、直近で話題の新しい機能・ツール・ワークフローを優先してください。
 
 【禁止事項】
 - 「PCショートカット」「Windowsのキー操作」だけの回は作らない
-- 6枠すべてをキーボード操作やショートカットにしない
+- 12枠の大半をキーボード操作やショートカットにしない
 - Excel / スプレッドシート以外のジャンルなのに、Excel関数やWindowsキー操作へ逃げない
 
 【投稿本文のルール】
 - 140文字以内（ハッシュタグは1個まで）
-- 1行目は「保存必須。今日から使える〇〇6選まとめ」のように、保存を促すフックにする
-- 続けて6つの概要を短く並べる
-- 最後に「詳細は画像にまとめました。」と書く
+- 1行目は「保存必須。知らないと損する〇〇12選まとめ」のように、保存を促す強いフックにする
+- 続けて代表的な3〜4個だけを短く紹介する
+- 最後に「一覧は画像にまとめました。」と書く
+- 12個すべてを本文に並べない
 - 数式や長い手順は本文に詰め込まない
 - 「意識が大事」「成果が10倍」などの抽象的な精神論は書かない
 - 例:
-保存必須。今日から使えるClaude活用6選まとめ
-役割指定 / 出力形式 / 比較表 / 下書き / 校正 / 要約
-詳細は画像にまとめました。 #Claude
+保存必須。知らないと損するClaude活用12選まとめ
+役割固定 / 比較表 / 下書き自動化 / 校正指示
+一覧は画像にまとめました。 #Claude
 
 【図解データのルール】
-- title: 「最新Claude活用術 6選」「Notion自動化 6選」のように、今回のジャンルが分かる大見出し。18文字以内
-- items: ちょうど6件
-- 各 item.title: 8文字以内。例「役割を固定」「比較表で出す」「下書き自動化」
+- title: 「最新Claude活用術 12選」「Notion自動化 12選」のように、今回のジャンルが分かる大見出し。20文字以内
+- items: ちょうど12件
+- 各 item.title: 10文字以内。例「役割を固定」「比較表で出す」「下書き自動化」
 - 各 item.visualType: 次から内容に合うものを1つ
   - table_change: 表やセルの変化を見せるとき
   - search_box: 検索・抽出・絞り込みのとき
   - bar_chart: 時間・件数・効果の差を見せるとき
   - prompt_diff: ダメな指示と良い指示を比べるとき
-  - shortcut_key: どうしてもキー操作を1つだけ見せるとき
+  - shortcut_key: どうしてもキー操作を見せるとき
   - status_badge: 状態・判定・完了/未完了を見せるとき
-- visualType は table_change / search_box / bar_chart / prompt_diff / status_badge を中心に、最低3種類を混ぜる
-- shortcut_key は1画像につき最大1件まで。0件でもよい
+- visualType は table_change / search_box / bar_chart / prompt_diff / status_badge を中心に、最低4種類を混ぜる
+- shortcut_key は1画像につき最大2件まで。連続させない。0件でもよい
 - beforeLabel / afterLabel: ミニ図解に入れる超短い文字列や数値。各6文字以内。shortcut_key の afterLabel だけは Ctrl+Shift+L のように14文字以内
-- catchCopy: 20文字前後のメリット文。例「半日の集計が一瞬で終わる」「100箇所の変更も一瞬」
+- catchCopy: 15〜18文字以内のメリット文。例「半日の集計が一瞬で終わる」「100箇所の変更も一瞬」
 - 1文字だけ次の行に落ちる長い単語や文は使わない
 
 【出力形式】
@@ -163,7 +165,7 @@ ${trendNotes}
 {
   "postText": "投稿するテキスト",
   "graphic": {
-    "title": "最新Claude活用術 6選",
+    "title": "最新Claude活用術 12選",
     "items": [
       {
         "title": "役割を固定",
@@ -241,9 +243,9 @@ function normalizeGraphic(graphic) {
     throw new Error('図解データがありません');
   }
 
-  const items = Array.isArray(graphic.items) ? graphic.items.slice(0, 6) : [];
-  if (items.length !== 6) {
-    throw new Error('図解データの items は6件必要です');
+  const items = Array.isArray(graphic.items) ? graphic.items.slice(0, ITEM_COUNT) : [];
+  if (items.length !== ITEM_COUNT) {
+    throw new Error('図解データの items は12件必要です');
   }
 
   const normalizedItems = items.map((item, index) => {
@@ -270,10 +272,11 @@ function normalizeGraphic(graphic) {
 
 function rebalanceVisualTypes(items) {
   let shortcutCount = 0;
-  const balanced = items.map((item) => {
+  const balanced = items.map((item, index) => {
     if (item.visualType !== 'shortcut_key') return item;
+    const prevIsShortcut = index > 0 && items[index - 1].visualType === 'shortcut_key';
     shortcutCount += 1;
-    if (shortcutCount <= 1) return item;
+    if (shortcutCount <= 2 && !prevIsShortcut) return item;
     return {
       ...item,
       visualType: inferVisualType(`${item.title} ${item.beforeLabel} ${item.afterLabel}`.replace(/ショートカット|Ctrl|Alt|キー/gi, '')),
@@ -281,7 +284,7 @@ function rebalanceVisualTypes(items) {
   });
 
   const uniqueTypes = new Set(balanced.map((item) => item.visualType));
-  if (uniqueTypes.size < 3) {
+  if (uniqueTypes.size < 4) {
     throw new Error('visualType の種類が不足しています');
   }
   return balanced;
@@ -299,8 +302,17 @@ function assertTopicAllowed(postText, graphic) {
   }
 
   const shortcutItems = graphic.items.filter((item) => item.visualType === 'shortcut_key').length;
-  if (shortcutItems > 1) {
+  if (shortcutItems > 2) {
     throw new Error('shortcut_key が多すぎます');
+  }
+
+  for (let index = 1; index < graphic.items.length; index += 1) {
+    if (
+      graphic.items[index].visualType === 'shortcut_key'
+      && graphic.items[index - 1].visualType === 'shortcut_key'
+    ) {
+      throw new Error('shortcut_key が連続しています');
+    }
   }
 }
 
@@ -388,9 +400,9 @@ function wrapLine(text, maxChars) {
   }
   pushCurrent();
 
-  if (lines.length >= 2 && textLength(lines[lines.length - 1]) === 1) {
+  if (lines.length >= 2 && textLength(lines[lines.length - 1]) <= 1) {
     const prev = [...lines[lines.length - 2]];
-    if (prev.length > 2) {
+    if (prev.length > 1) {
       const moved = prev.pop();
       lines[lines.length - 2] = prev.join('');
       lines[lines.length - 1] = moved + lines[lines.length - 1];
@@ -425,15 +437,15 @@ function drawMiniTable(x, y, label, tone) {
   const stroke = tone === 'after' ? '#93c5fd' : '#fecaca';
   const text = shortLabel(label, 6);
   return `
-    <rect x="${x}" y="${y}" width="132" height="92" rx="10" fill="#ffffff" stroke="${stroke}" stroke-width="2"/>
-    <rect x="${x}" y="${y}" width="132" height="24" rx="10" fill="${header}"/>
-    <rect x="${x}" y="${y + 14}" width="132" height="10" fill="${header}"/>
-    <text x="${x + 66}" y="${y + 17}" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700" font-family="${FONT_STACK}">${tone === 'after' ? 'After' : 'Before'}</text>
-    <rect x="${x + 10}" y="${y + 34}" width="52" height="22" fill="${fill}" stroke="${stroke}"/>
-    <rect x="${x + 62}" y="${y + 34}" width="60" height="22" fill="${fill}" stroke="${stroke}"/>
-    <rect x="${x + 10}" y="${y + 56}" width="52" height="22" fill="#ffffff" stroke="${stroke}"/>
-    <rect x="${x + 62}" y="${y + 56}" width="60" height="22" fill="#ffffff" stroke="${stroke}"/>
-    <text x="${x + 66}" y="${y + 86}" text-anchor="middle" fill="#0f172a" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(text)}</text>
+    <rect x="${x}" y="${y}" width="108" height="86" rx="10" fill="#ffffff" stroke="${stroke}" stroke-width="2"/>
+    <rect x="${x}" y="${y}" width="108" height="22" rx="10" fill="${header}"/>
+    <rect x="${x}" y="${y + 12}" width="108" height="10" fill="${header}"/>
+    <text x="${x + 54}" y="${y + 16}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700" font-family="${FONT_STACK}">${tone === 'after' ? 'After' : 'Before'}</text>
+    <rect x="${x + 8}" y="${y + 30}" width="42" height="18" fill="${fill}" stroke="${stroke}"/>
+    <rect x="${x + 50}" y="${y + 30}" width="50" height="18" fill="${fill}" stroke="${stroke}"/>
+    <rect x="${x + 8}" y="${y + 48}" width="42" height="18" fill="#ffffff" stroke="${stroke}"/>
+    <rect x="${x + 50}" y="${y + 48}" width="50" height="18" fill="#ffffff" stroke="${stroke}"/>
+    <text x="${x + 54}" y="${y + 80}" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="700" font-family="${FONT_STACK}">${escapeXml(text)}</text>
   `;
 }
 
@@ -445,35 +457,38 @@ function drawVisual(item, x, y, width, height) {
 
   if (item.visualType === 'search_box') {
     return `
-      <rect x="${x + 24}" y="${y + 28}" width="${width - 48}" height="46" rx="23" fill="#ffffff" stroke="#93c5fd" stroke-width="3"/>
-      <circle cx="${x + 52}" cy="${y + 51}" r="10" fill="none" stroke="#1d4ed8" stroke-width="3"/>
-      <line x1="${x + 59}" y1="${y + 58}" x2="${x + 68}" y2="${y + 67}" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round"/>
-      <text x="${x + 82}" y="${y + 57}" fill="#0f172a" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      ${drawArrow(cx - 20, y + 104)}
-      <rect x="${x + 70}" y="${y + 128}" width="${width - 140}" height="52" rx="12" fill="#ecfdf5" stroke="#34d399" stroke-width="2"/>
-      <text x="${cx}" y="${y + 161}" text-anchor="middle" fill="#047857" font-size="20" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
+      <rect x="${x + 16}" y="${y + 18}" width="${width - 32}" height="40" rx="20" fill="#ffffff" stroke="#93c5fd" stroke-width="3"/>
+      <circle cx="${x + 40}" cy="${y + 38}" r="8" fill="none" stroke="#1d4ed8" stroke-width="3"/>
+      <line x1="${x + 46}" y1="${y + 44}" x2="${x + 54}" y2="${y + 52}" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round"/>
+      <text x="${x + 64}" y="${y + 44}" fill="#0f172a" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
+      ${drawArrow(cx - 20, y + 82)}
+      <rect x="${x + 48}" y="${y + 104}" width="${width - 96}" height="44" rx="12" fill="#ecfdf5" stroke="#34d399" stroke-width="2"/>
+      <text x="${cx}" y="${y + 132}" text-anchor="middle" fill="#047857" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
     `;
   }
 
   if (item.visualType === 'bar_chart') {
+    const leftBarX = x + 58;
+    const rightBarX = x + width - 112;
     return `
-      <line x1="${x + 48}" y1="${y + 168}" x2="${x + width - 48}" y2="${y + 168}" stroke="#cbd5e1" stroke-width="3"/>
-      <rect x="${x + 90}" y="${y + 88}" width="70" height="80" rx="8" fill="#fca5a5"/>
-      <rect x="${x + width - 160}" y="${y + 36}" width="70" height="132" rx="8" fill="#2563eb"/>
-      <text x="${x + 125}" y="${y + 196}" text-anchor="middle" fill="#b91c1c" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      <text x="${x + width - 125}" y="${y + 196}" text-anchor="middle" fill="#1d4ed8" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
+      <line x1="${x + 28}" y1="${y + 132}" x2="${x + width - 28}" y2="${y + 132}" stroke="#cbd5e1" stroke-width="3"/>
+      <rect x="${leftBarX}" y="${y + 72}" width="54" height="60" rx="8" fill="#fca5a5"/>
+      <rect x="${rightBarX}" y="${y + 28}" width="54" height="104" rx="8" fill="#2563eb"/>
+      <text x="${leftBarX + 27}" y="${y + 154}" text-anchor="middle" fill="#b91c1c" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
+      <text x="${rightBarX + 27}" y="${y + 154}" text-anchor="middle" fill="#1d4ed8" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
     `;
   }
 
   if (item.visualType === 'prompt_diff') {
+    const boxW = 118;
     return `
-      <rect x="${x + 18}" y="${y + 28}" width="168" height="120" rx="14" fill="#fff1f2" stroke="#fb7185" stroke-width="2"/>
-      <text x="${x + 102}" y="${y + 54}" text-anchor="middle" fill="#be123c" font-size="14" font-weight="700" font-family="${FONT_STACK}">Before</text>
-      <text x="${x + 102}" y="${y + 96}" text-anchor="middle" fill="#0f172a" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
+      <rect x="${x + 10}" y="${y + 22}" width="${boxW}" height="108" rx="14" fill="#fff1f2" stroke="#fb7185" stroke-width="2"/>
+      <text x="${x + 10 + boxW / 2}" y="${y + 46}" text-anchor="middle" fill="#be123c" font-size="13" font-weight="700" font-family="${FONT_STACK}">Before</text>
+      <text x="${x + 10 + boxW / 2}" y="${y + 84}" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
       ${drawArrow(cx - 20, cy)}
-      <rect x="${x + width - 186}" y="${y + 28}" width="168" height="120" rx="14" fill="#eff6ff" stroke="#60a5fa" stroke-width="2"/>
-      <text x="${x + width - 102}" y="${y + 54}" text-anchor="middle" fill="#1d4ed8" font-size="14" font-weight="700" font-family="${FONT_STACK}">After</text>
-      <text x="${x + width - 102}" y="${y + 96}" text-anchor="middle" fill="#0f172a" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
+      <rect x="${x + width - boxW - 10}" y="${y + 22}" width="${boxW}" height="108" rx="14" fill="#eff6ff" stroke="#60a5fa" stroke-width="2"/>
+      <text x="${x + width - boxW / 2 - 10}" y="${y + 46}" text-anchor="middle" fill="#1d4ed8" font-size="13" font-weight="700" font-family="${FONT_STACK}">After</text>
+      <text x="${x + width - boxW / 2 - 10}" y="${y + 84}" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
     `;
   }
 
@@ -484,82 +499,84 @@ function drawVisual(item, x, y, width, height) {
       .filter(Boolean)
       .slice(0, 3);
     const shown = keys.length ? keys : [after];
-    const keyWidth = 78;
-    const gap = 18;
+    const keyWidth = 62;
+    const gap = 14;
     const total = shown.length * keyWidth + (shown.length - 1) * gap;
     const startX = cx - total / 2;
     const keySvg = shown.map((key, index) => {
       const kx = startX + index * (keyWidth + gap);
       return `
-        <rect x="${kx}" y="${y + 58}" width="${keyWidth}" height="64" rx="12" fill="#0f172a"/>
-        <rect x="${kx + 4}" y="${y + 62}" width="${keyWidth - 8}" height="48" rx="10" fill="#1e293b"/>
-        <text x="${kx + keyWidth / 2}" y="${y + 94}" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(shortLabel(key, 5))}</text>
-        ${index < shown.length - 1 ? `<text x="${kx + keyWidth + 9}" y="${y + 96}" text-anchor="middle" fill="#f97316" font-size="22" font-weight="700" font-family="${FONT_STACK}">+</text>` : ''}
+        <rect x="${kx}" y="${y + 46}" width="${keyWidth}" height="52" rx="10" fill="#0f172a"/>
+        <rect x="${kx + 3}" y="${y + 49}" width="${keyWidth - 6}" height="40" rx="8" fill="#1e293b"/>
+        <text x="${kx + keyWidth / 2}" y="${y + 75}" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(shortLabel(key, 5))}</text>
+        ${index < shown.length - 1 ? `<text x="${kx + keyWidth + 7}" y="${y + 76}" text-anchor="middle" fill="#f97316" font-size="18" font-weight="700" font-family="${FONT_STACK}">+</text>` : ''}
       `;
     }).join('');
     return `
-      <text x="${cx}" y="${y + 40}" text-anchor="middle" fill="#64748b" font-size="16" font-family="${FONT_STACK}">${escapeXml(before)}</text>
+      <text x="${cx}" y="${y + 28}" text-anchor="middle" fill="#64748b" font-size="14" font-family="${FONT_STACK}">${escapeXml(before)}</text>
       ${keySvg}
-      <text x="${cx}" y="${y + 160}" text-anchor="middle" fill="#1d4ed8" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(item.afterLabel)}</text>
+      <text x="${cx}" y="${y + 128}" text-anchor="middle" fill="#1d4ed8" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(item.afterLabel)}</text>
     `;
   }
 
   if (item.visualType === 'status_badge') {
     return `
-      <rect x="${x + 36}" y="${y + 58}" width="150" height="64" rx="32" fill="#fee2e2"/>
-      <circle cx="${x + 68}" cy="${y + 90}" r="12" fill="#ef4444"/>
-      <text x="${x + 118}" y="${y + 97}" text-anchor="middle" fill="#b91c1c" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      ${drawArrow(cx - 20, y + 90)}
-      <rect x="${x + width - 186}" y="${y + 58}" width="150" height="64" rx="32" fill="#dcfce7"/>
-      <circle cx="${x + width - 154}" cy="${y + 90}" r="12" fill="#16a34a"/>
-      <text x="${x + width - 104}" y="${y + 97}" text-anchor="middle" fill="#166534" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
+      <rect x="${x + 12}" y="${y + 52}" width="118" height="52" rx="26" fill="#fee2e2"/>
+      <circle cx="${x + 34}" cy="${y + 78}" r="10" fill="#ef4444"/>
+      <text x="${x + 78}" y="${y + 84}" text-anchor="middle" fill="#b91c1c" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
+      ${drawArrow(cx - 20, y + 78)}
+      <rect x="${x + width - 130}" y="${y + 52}" width="118" height="52" rx="26" fill="#dcfce7"/>
+      <circle cx="${x + width - 108}" cy="${y + 78}" r="10" fill="#16a34a"/>
+      <text x="${x + width - 64}" y="${y + 84}" text-anchor="middle" fill="#166534" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
     `;
   }
 
   return `
-    ${drawMiniTable(x + 28, y + 36, before, 'before')}
-    ${drawArrow(cx - 20, y + 82)}
-    ${drawMiniTable(x + width - 160, y + 36, after, 'after')}
+    ${drawMiniTable(x + 18, y + 28, before, 'before')}
+    ${drawArrow(cx - 20, y + 70)}
+    ${drawMiniTable(x + width - 126, y + 28, after, 'after')}
   `;
 }
 
 function buildCheatsheetSvg(graphic) {
-  const titleLines = wrapLine(graphic.title, 16);
-  const gridTop = 168;
-  const gridLeft = 36;
-  const gapX = 18;
-  const gapY = 16;
-  const cardWidth = Math.floor((SLIDE_WIDTH - gridLeft * 2 - gapX) / 2);
-  const cardHeight = 360;
-  const accents = ['#2563eb', '#f97316', '#dc2626', '#0f766e', '#7c3aed', '#0369a1'];
+  const titleLines = wrapLine(graphic.title, 18);
+  const gridTop = 156;
+  const gridLeft = 24;
+  const gapX = 12;
+  const gapY = 12;
+  const cols = 3;
+  const cardWidth = Math.floor((SLIDE_WIDTH - gridLeft * 2 - gapX * (cols - 1)) / cols);
+  const cardHeight = 318;
+  const accents = ['#2563eb', '#f97316', '#dc2626', '#0f766e', '#7c3aed', '#0369a1', '#c2410c', '#1d4ed8', '#be123c', '#047857', '#6d28d9', '#0e7490'];
 
   const cards = graphic.items.map((item, index) => {
-    const col = index % 2;
-    const row = Math.floor(index / 2);
+    const col = index % cols;
+    const row = Math.floor(index / cols);
     const x = gridLeft + col * (cardWidth + gapX);
     const y = gridTop + row * (cardHeight + gapY);
     const accent = accents[index];
-    const catchLines = wrapLine(item.catchCopy, 16);
+    const catchLines = wrapLine(item.catchCopy, 14);
+    const numLabel = String(item.num).padStart(2, '0');
     return `
-      <rect x="${x}" y="${y}" width="${cardWidth}" height="${cardHeight}" rx="22" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
-      <rect x="${x}" y="${y}" width="10" height="${cardHeight}" rx="5" fill="${accent}"/>
-      <circle cx="${x + 42}" cy="${y + 36}" r="18" fill="${accent}"/>
-      <text x="${x + 42}" y="${y + 42}" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="700" font-family="${FONT_STACK}">${item.num}</text>
-      <text x="${x + 70}" y="${y + 43}" fill="#0f172a" font-size="24" font-weight="700" font-family="${FONT_STACK}">${escapeXml(item.title)}</text>
-      ${drawVisual(item, x + 16, y + 58, cardWidth - 32, 210)}
-      ${svgLines(catchLines, x + 28, y + 300, 26, `fill="#334155" font-size="20" font-weight="700" font-family="${FONT_STACK}"`)}
+      <rect x="${x}" y="${y}" width="${cardWidth}" height="${cardHeight}" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+      <rect x="${x}" y="${y}" width="8" height="${cardHeight}" rx="4" fill="${accent}"/>
+      <rect x="${x + 20}" y="${y + 16}" width="42" height="28" rx="14" fill="${accent}"/>
+      <text x="${x + 41}" y="${y + 36}" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700" font-family="${FONT_STACK}">${numLabel}</text>
+      <text x="${x + 70}" y="${y + 36}" fill="#0f172a" font-size="20" font-weight="700" font-family="${FONT_STACK}">${escapeXml(item.title)}</text>
+      ${drawVisual(item, x + 12, y + 50, cardWidth - 24, 190)}
+      ${svgLines(catchLines, x + 22, y + 268, 22, `fill="#334155" font-size="16" font-weight="700" font-family="${FONT_STACK}"`)}
     `;
   }).join('');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" viewBox="0 0 ${SLIDE_WIDTH} ${SLIDE_HEIGHT}">
   <rect width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" fill="#f8fafc"/>
-  <rect x="0" y="0" width="${SLIDE_WIDTH}" height="148" fill="#0f172a"/>
-  <rect x="0" y="148" width="${SLIDE_WIDTH}" height="8" fill="#f97316"/>
-  <text x="40" y="52" fill="#fdba74" font-size="18" font-weight="700" font-family="${FONT_STACK}">保存版チートシート</text>
-  ${svgLines(titleLines, 40, 108, 40, `fill="#ffffff" font-size="36" font-weight="700" font-family="${FONT_STACK}"`)}
+  <rect x="0" y="0" width="${SLIDE_WIDTH}" height="136" fill="#0f172a"/>
+  <rect x="0" y="136" width="${SLIDE_WIDTH}" height="8" fill="#f97316"/>
+  <text x="32" y="46" fill="#fdba74" font-size="18" font-weight="700" font-family="${FONT_STACK}">保存版チートシート</text>
+  ${svgLines(titleLines, 32, 100, 36, `fill="#ffffff" font-size="34" font-weight="700" font-family="${FONT_STACK}"`)}
   ${cards}
-  <text x="1040" y="1328" text-anchor="end" fill="#64748b" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml('@Usagino63（AshikaWorks）')}</text>
+  <text x="1168" y="1480" text-anchor="end" fill="#64748b" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml('@Usagino63（AshikaWorks）')}</text>
 </svg>`;
 }
 
@@ -641,50 +658,20 @@ async function run() {
 
 function previewSample() {
   return {
-    title: '時短できるExcelテク 6選',
+    title: '時短できるExcelテク 12選',
     items: [
-      {
-        title: '重複の削除',
-        visualType: 'table_change',
-        beforeLabel: '重複あり',
-        afterLabel: '一意',
-        catchCopy: '同じ行を一瞬で消せる',
-      },
-      {
-        title: 'XLOOKUP',
-        visualType: 'search_box',
-        beforeLabel: '商品ID',
-        afterLabel: '単価表示',
-        catchCopy: '隣の列をすぐ取り出せる',
-      },
-      {
-        title: '条件付き集計',
-        visualType: 'bar_chart',
-        beforeLabel: '手作業',
-        afterLabel: '関数',
-        catchCopy: '半日の集計が一瞬で終わる',
-      },
-      {
-        title: '指示の具体化',
-        visualType: 'prompt_diff',
-        beforeLabel: '要約して',
-        afterLabel: '3行で',
-        catchCopy: '欲しい形で答えが返る',
-      },
-      {
-        title: 'フィルター',
-        visualType: 'shortcut_key',
-        beforeLabel: '一覧操作',
-        afterLabel: 'Ctrl+Shift+L',
-        catchCopy: '絞り込みを一瞬で出せる',
-      },
-      {
-        title: '入力規則',
-        visualType: 'status_badge',
-        beforeLabel: '自由入力',
-        afterLabel: '選択式',
-        catchCopy: '表記ゆれを最初から防ぐ',
-      },
+      { title: '重複の削除', visualType: 'table_change', beforeLabel: '重複あり', afterLabel: '一意', catchCopy: '同じ行を一瞬で消せる' },
+      { title: 'XLOOKUP', visualType: 'search_box', beforeLabel: '商品ID', afterLabel: '単価表示', catchCopy: '隣の列をすぐ取り出せる' },
+      { title: '条件付き集計', visualType: 'bar_chart', beforeLabel: '手作業', afterLabel: '関数', catchCopy: '半日の集計が一瞬で終わる' },
+      { title: '指示の具体化', visualType: 'prompt_diff', beforeLabel: '要約して', afterLabel: '3行で', catchCopy: '欲しい形で答えが返る' },
+      { title: 'フィルター', visualType: 'shortcut_key', beforeLabel: '一覧操作', afterLabel: 'Ctrl+Shift+L', catchCopy: '絞り込みを一瞬で出せる' },
+      { title: '入力規則', visualType: 'status_badge', beforeLabel: '自由入力', afterLabel: '選択式', catchCopy: '表記ゆれを最初から防ぐ' },
+      { title: '空白行削除', visualType: 'table_change', beforeLabel: '空白あり', afterLabel: '詰める', catchCopy: '抜けた行をまとめて消す' },
+      { title: '部分一致検索', visualType: 'search_box', beforeLabel: '東京', afterLabel: '該当行', catchCopy: 'あいまい検索ですぐ出る' },
+      { title: '作業時間比較', visualType: 'bar_chart', beforeLabel: '30分', afterLabel: '3分', catchCopy: '同じ集計が短時間で終わる' },
+      { title: '出力形式指定', visualType: 'prompt_diff', beforeLabel: '書いて', afterLabel: '表で', catchCopy: '欲しい形で結果が返る' },
+      { title: '置換の確認', visualType: 'status_badge', beforeLabel: '未確認', afterLabel: '反映済', catchCopy: '直し漏れをその場で防ぐ' },
+      { title: 'ウィンドウ枠', visualType: 'table_change', beforeLabel: '見出し消', afterLabel: '固定', catchCopy: '長い表でも項目が見える' },
     ],
   };
 }
