@@ -20,22 +20,113 @@ const VISUAL_TYPES = [
   'shortcut_key',
   'status_badge',
 ];
+const GENRES = [
+  {
+    id: 'ai_prompt',
+    label: '生成AI（ChatGPT / Claude / Gemini）の最新神プロンプト・活用術',
+    searchQuery: 'ChatGPT Claude Gemini 最新 プロンプト 活用術 話題',
+  },
+  {
+    id: 'web_design',
+    label: 'Web制作・デザイン・UI/UXの現場で使える小技・便利ツール',
+    searchQuery: 'Web制作 デザイン UI UX 便利ツール 最新 話題',
+  },
+  {
+    id: 'workspace',
+    label: 'Notion / Slack / Google Workspace などの業務効率化・自動化',
+    searchQuery: 'Notion Slack Google Workspace 業務効率化 自動化 最新',
+  },
+  {
+    id: 'ai_agent',
+    label: 'AIエージェント・最新テクノロジーのトレンド解説',
+    searchQuery: 'AIエージェント 最新テクノロジー トレンド 話題',
+  },
+  {
+    id: 'excel',
+    label: 'Excel / スプレッドシートの関数・時短テクニック',
+    searchQuery: 'Excel スプレッドシート 新機能 関数 時短 最新',
+  },
+];
+const BANNED_TOPIC_PATTERN = /PCショートカット|Windowsのキー操作|ショートカットキーだけ|Windowsショートカット|キーボードショートカット集/i;
+
+function selectGenre(now = new Date()) {
+  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const dayNumber = Math.floor(Date.UTC(
+    jst.getUTCFullYear(),
+    jst.getUTCMonth(),
+    jst.getUTCDate(),
+  ) / 86400000);
+  const mainGenres = GENRES.filter((genre) => genre.id !== 'excel');
+  if (dayNumber % 6 === 5) {
+    return GENRES.find((genre) => genre.id === 'excel');
+  }
+  return mainGenres[dayNumber % mainGenres.length];
+}
+
+async function fetchTrendNotes(genre) {
+  const prompt = `
+Google検索を使って、直近でXやWebで話題・バズっている「${genre.label}」のネタを調べてください。
+検索の起点: ${genre.searchQuery}
+
+定番の操作説明より、今話題の新しい機能・ツール・ワークフローを優先してください。
+PCショートカットやWindowsのキー操作だけの話題は除外してください。
+
+出力は次の短いメモだけにしてください。
+- 話題の機能・ツール名
+- 何が新しいか
+- すぐ使える具体例を3〜6個
+`;
+
+  let lastError;
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const response = await getAi().models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: prompt,
+        config: {
+          temperature: 0.4,
+          tools: [{ googleSearch: {} }],
+        },
+      });
+      const notes = String(response.text || '').trim();
+      if (!notes) {
+        throw new Error('トレンド検索の結果が空です');
+      }
+      console.log('--- トレンド検索メモ ---');
+      console.log(notes);
+      console.log('------------------------');
+      return notes;
+    } catch (error) {
+      lastError = error;
+      console.error(`トレンド検索に失敗しました (${attempt}/2):`, error.message);
+    }
+  }
+
+  console.error('トレンド検索を使えなかったため、指定ジャンルだけで生成します:', lastError && lastError.message);
+  return '検索結果なし。指定ジャンルの中で、定番すぎない新しい機能・ツール・ワークフローを優先すること。';
+}
 
 async function generatePost() {
-  const patterns = [
-    '【Excel時短テク 6選】重複削除、検索、集計、書式、入力規則など、今日から使える表計算テクニック',
-    '【AIプロンプト 6選】要約、議事録、メール、企画、比較、校正など、そのまま使える指示の型',
-    '【PCショートカット 6選】コピー以外で作業が一気に速くなるキー操作',
-    '【業務自動化 6選】転記、通知、分類、下書きなど、手作業を減らす具体テクニック',
-  ];
-  const selectedPattern = patterns[Math.floor(Math.random() * patterns.length)];
+  const genre = selectGenre();
+  console.log('今回のジャンル:', genre.label);
+  const trendNotes = await fetchTrendNotes(genre);
 
   const prompt = `
 あなたはX（旧Twitter）で保存数が伸びるAI・業務効率化アカウントの運用者です。
-今回の切り口：「${selectedPattern}」
+今回のジャンルは次に固定です。他ジャンルへずらさないでください。
+「${genre.label}」
+
+【トレンド参照メモ】
+${trendNotes}
 
 投稿本文と、保存版チートシート用の図解データを作ってください。
 図解は1テーマを縦に解説する文章カードではなく、6つのテクニックを一目で見比べられる図鑑にしてください。
+定番のショートカット紹介ではなく、直近で話題の新しい機能・ツール・ワークフローを優先してください。
+
+【禁止事項】
+- 「PCショートカット」「Windowsのキー操作」だけの回は作らない
+- 6枠すべてをキーボード操作やショートカットにしない
+- Excel / スプレッドシート以外のジャンルなのに、Excel関数やWindowsキー操作へ逃げない
 
 【投稿本文のルール】
 - 140文字以内（ハッシュタグは1個まで）
@@ -45,22 +136,23 @@ async function generatePost() {
 - 数式や長い手順は本文に詰め込まない
 - 「意識が大事」「成果が10倍」などの抽象的な精神論は書かない
 - 例:
-保存必須。今日から使えるExcel時短6選まとめ
-重複削除 / 検索 / 集計 / 置換 / 入力規則 / 固定
-詳細は画像にまとめました。 #Excel
+保存必須。今日から使えるClaude活用6選まとめ
+役割指定 / 出力形式 / 比較表 / 下書き / 校正 / 要約
+詳細は画像にまとめました。 #Claude
 
 【図解データのルール】
-- title: 「時短できるExcelテク 6選」「AIエージェントの活用術 6選」のように、保存版だと分かる大見出し。18文字以内
+- title: 「最新Claude活用術 6選」「Notion自動化 6選」のように、今回のジャンルが分かる大見出し。18文字以内
 - items: ちょうど6件
-- 各 item.title: 8文字以内。例「重複の削除」「XLOOKUP」「プロンプト構造化」
+- 各 item.title: 8文字以内。例「役割を固定」「比較表で出す」「下書き自動化」
 - 各 item.visualType: 次から内容に合うものを1つ
   - table_change: 表やセルの変化を見せるとき
   - search_box: 検索・抽出・絞り込みのとき
   - bar_chart: 時間・件数・効果の差を見せるとき
   - prompt_diff: ダメな指示と良い指示を比べるとき
-  - shortcut_key: キーボード操作のとき
+  - shortcut_key: どうしてもキー操作を1つだけ見せるとき
   - status_badge: 状態・判定・完了/未完了を見せるとき
-- 6件の visualType は同じものばかりにせず、内容に合わせて使い分ける
+- visualType は table_change / search_box / bar_chart / prompt_diff / status_badge を中心に、最低3種類を混ぜる
+- shortcut_key は1画像につき最大1件まで。0件でもよい
 - beforeLabel / afterLabel: ミニ図解に入れる超短い文字列や数値。各6文字以内。shortcut_key の afterLabel だけは Ctrl+Shift+L のように14文字以内
 - catchCopy: 20文字前後のメリット文。例「半日の集計が一瞬で終わる」「100箇所の変更も一瞬」
 - 1文字だけ次の行に落ちる長い単語や文は使わない
@@ -71,14 +163,14 @@ async function generatePost() {
 {
   "postText": "投稿するテキスト",
   "graphic": {
-    "title": "時短できるExcelテク 6選",
+    "title": "最新Claude活用術 6選",
     "items": [
       {
-        "title": "重複の削除",
-        "visualType": "table_change",
-        "beforeLabel": "重複あり",
-        "afterLabel": "一意",
-        "catchCopy": "同じ行を一瞬で消せる"
+        "title": "役割を固定",
+        "visualType": "prompt_diff",
+        "beforeLabel": "要約して",
+        "afterLabel": "編集者で",
+        "catchCopy": "欲しい視点で答えが返る"
       }
     ]
   }
@@ -140,6 +232,7 @@ function parseGeneratedPayload(raw) {
   if (!postText) {
     throw new Error('投稿文が空です');
   }
+  assertTopicAllowed(postText, graphic);
   return { postText, graphic };
 }
 
@@ -153,24 +246,62 @@ function normalizeGraphic(graphic) {
     throw new Error('図解データの items は6件必要です');
   }
 
+  const normalizedItems = items.map((item, index) => {
+    const title = clipText(item.title);
+    const beforeLabel = clipText(item.beforeLabel);
+    const afterLabel = clipText(item.afterLabel);
+    return {
+      num: index + 1,
+      title,
+      visualType: VISUAL_TYPES.includes(item.visualType)
+        ? item.visualType
+        : inferVisualType(`${title} ${beforeLabel} ${afterLabel}`),
+      beforeLabel,
+      afterLabel,
+      catchCopy: clipText(item.catchCopy),
+    };
+  });
+
   return {
     title: clipText(graphic.title),
-    items: items.map((item, index) => {
-      const title = clipText(item.title);
-      const beforeLabel = clipText(item.beforeLabel);
-      const afterLabel = clipText(item.afterLabel);
-      return {
-        num: index + 1,
-        title,
-        visualType: VISUAL_TYPES.includes(item.visualType)
-          ? item.visualType
-          : inferVisualType(`${title} ${beforeLabel} ${afterLabel}`),
-        beforeLabel,
-        afterLabel,
-        catchCopy: clipText(item.catchCopy),
-      };
-    }),
+    items: rebalanceVisualTypes(normalizedItems),
   };
+}
+
+function rebalanceVisualTypes(items) {
+  let shortcutCount = 0;
+  const balanced = items.map((item) => {
+    if (item.visualType !== 'shortcut_key') return item;
+    shortcutCount += 1;
+    if (shortcutCount <= 1) return item;
+    return {
+      ...item,
+      visualType: inferVisualType(`${item.title} ${item.beforeLabel} ${item.afterLabel}`.replace(/ショートカット|Ctrl|Alt|キー/gi, '')),
+    };
+  });
+
+  const uniqueTypes = new Set(balanced.map((item) => item.visualType));
+  if (uniqueTypes.size < 3) {
+    throw new Error('visualType の種類が不足しています');
+  }
+  return balanced;
+}
+
+function assertTopicAllowed(postText, graphic) {
+  const combined = [
+    postText,
+    graphic.title,
+    ...graphic.items.flatMap((item) => [item.title, item.beforeLabel, item.afterLabel, item.catchCopy]),
+  ].join(' ');
+
+  if (BANNED_TOPIC_PATTERN.test(combined)) {
+    throw new Error('禁止テーマ（PCショートカット / Windowsのキー操作）が含まれています');
+  }
+
+  const shortcutItems = graphic.items.filter((item) => item.visualType === 'shortcut_key').length;
+  if (shortcutItems > 1) {
+    throw new Error('shortcut_key が多すぎます');
+  }
 }
 
 function clipText(value) {
@@ -183,7 +314,6 @@ function clipText(value) {
 
 function inferVisualType(text) {
   const value = String(text || '');
-  if (/ショートカット|Ctrl|Alt|キー|Ctrl\+/i.test(value)) return 'shortcut_key';
   if (/検索|抽出|絞り|XLOOKUP|VLOOKUP|フィルタ/i.test(value)) return 'search_box';
   if (/時間|件|効果|比較|速い|短縮/.test(value)) return 'bar_chart';
   if (/プロンプト|指示|要約|依頼/.test(value)) return 'prompt_diff';
