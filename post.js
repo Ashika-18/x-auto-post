@@ -49,6 +49,63 @@ const GENRES = [
   },
 ];
 const BANNED_TOPIC_PATTERN = /PCショートカット|Windowsのキー操作|ショートカットキーだけ|Windowsショートカット|キーボードショートカット集/i;
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-2.0-flash';
+const SEARCH_RETRY_WAIT_MS = 4000;
+const GENERATE_RETRY_WAITS_MS = [5000, 10000, 15000];
+
+function sleep(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function getErrorText(error) {
+  return [
+    error && error.status,
+    error && error.code,
+    error && error.message,
+    error && error.error && error.error.status,
+    error && error.error && error.error.code,
+  ].filter(Boolean).join(' ');
+}
+
+function isRetryableApiError(error) {
+  return /429|503|RESOURCE_EXHAUSTED|UNAVAILABLE/i.test(getErrorText(error));
+}
+
+async function generateContentWithRetry(contents, config) {
+  let lastError;
+
+  for (let attempt = 0; attempt <= GENERATE_RETRY_WAITS_MS.length; attempt += 1) {
+    try {
+      return await getAi().models.generateContent({
+        model: PRIMARY_MODEL,
+        contents,
+        config,
+      });
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableApiError(error) || attempt === GENERATE_RETRY_WAITS_MS.length) {
+        break;
+      }
+      const waitMs = GENERATE_RETRY_WAITS_MS[attempt];
+      console.error(`Gemini APIが混雑または制限中です。${waitMs / 1000}秒待って再試行します (${attempt + 1}/3):`, error.message);
+      await sleep(waitMs);
+    }
+  }
+
+  if (!isRetryableApiError(lastError)) {
+    throw lastError;
+  }
+
+  console.error(`主モデルでの生成に失敗したため、${FALLBACK_MODEL} で1回試します:`, lastError.message);
+  return getAi().models.generateContent({
+    model: FALLBACK_MODEL,
+    contents,
+    config,
+  });
+}
 
 function selectGenre(now = new Date()) {
   const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
@@ -82,7 +139,7 @@ PCショートカットやWindowsのキー操作だけの話題は除外して�
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     try {
       const response = await getAi().models.generateContent({
-        model: 'gemini-3.5-flash-lite',
+        model: PRIMARY_MODEL,
         contents: prompt,
         config: {
           temperature: 0.4,
@@ -100,6 +157,10 @@ PCショートカットやWindowsのキー操作だけの話題は除外して�
     } catch (error) {
       lastError = error;
       console.error(`トレンド検索に失敗しました (${attempt}/2):`, error.message);
+      if (attempt === 1) {
+        console.error(`トレンド検索を${SEARCH_RETRY_WAIT_MS / 1000}秒後に1回だけ再試行します。`);
+        await sleep(SEARCH_RETRY_WAIT_MS);
+      }
     }
   }
 
@@ -181,13 +242,9 @@ ${trendNotes}
 
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const response = await getAi().models.generateContent({
-      model: 'gemini-3.5-flash-lite',
-      contents: prompt,
-      config: {
-        temperature: 0.8,
-        responseMimeType: 'application/json',
-      },
+    const response = await generateContentWithRetry(prompt, {
+      temperature: 0.8,
+      responseMimeType: 'application/json',
     });
 
     try {
