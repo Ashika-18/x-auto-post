@@ -35,7 +35,8 @@ const GENRES = [
   },
 ];
 const BANNED_TOPIC_PATTERN = /Excel|スプレッドシート|表計算|Google.?Sheets|PCショートカット|Windowsのキー操作|ショートカットキーだけ|Windowsショートカット|キーボードショートカット集/i;
-const ABSTRACT_PATTERN = /効率化|最適化|シナジー|意識改革|成果が10倍/;
+const ABSTRACT_PATTERN = /効率化|最適化|シナジー|意識改革|成果が10倍|APIキーは環境変数|設計から公開まで|進捗とプレビューURL/;
+const AI_NAME_PATTERN = /Claude(?:\s+\d(?:\.\d)?\s+Sonnet)?|Claude Code|GPT-4o|ChatGPT|Gemini(?:\s+\d(?:\.\d)?\s+Flash)?|NotebookLM|Cursor|GitHub Actions/i;
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_MODEL = 'gemini-2.0-flash';
 const SEARCH_RETRY_WAIT_MS = 4000;
@@ -170,36 +171,45 @@ ${trendNotes}
 【禁止事項】
 - Excel・スプレッドシート・PCショートカットの話題は出力しないこと
 - 「効率化」「最適化」「シナジー」などの抽象語だけで役割やツールを説明しない
-- 必ず実在する具体的なツール名・サービス名を入れる（例: ChatGPT, Claude, Cursor, GitHub, Notion, Figma, WordPress, Slack, Canva）
+- スラッシュ（/）でツール名を併記しない。悪い例: 「Cursor / Vercel」「Slack / Discord」「Notion / GitHub」「Figma / Canva」
+- 1つの役割・1つの欄には、ツール名またはAIモデル名を1つだけ言い切る
+- 「APIキーは環境変数で管理」「進捗とプレビューURL」「設計から公開までを完全自動化」のような一般論は書かない
+
+【具体性の必須ルール】
+- 図の中に具体的なAIツール・モデル名を最低3つ以上入れる
+  - 良い例: 「Claude 3.7 Sonnet」「Gemini 2.5 Flash」「GPT-4o」「Claude Code」「NotebookLM」
+- 各AIについて、具体的に何の処理をするかを書く
+  - 良い例: 「Claude Code：テスト生成・バグ修正」「Gemini 2.5 Flash：記事要約・JSON生成」「NotebookLM：仕様書の音声解説・検索」
+- 各層と運用のポイントには、作業名・数字・ファイル名・ルールのどれかを必ず入れる
+  - 良い例: 「毎日9時に自動実行」「PR作成時にESLintと画像圧縮を自動実行」「月間コスト0円（無料枠内）」「.cursorrules でコーディング規約を統一」
 
 【投稿本文のルール】
 - 140文字以内（ハッシュタグは1個まで）
 - 1行目で体系図のテーマが分かるフックを入れる
-- 司令塔・役割分担・データの流れを短く書く
+- 使うAIモデル名と、その処理内容を短く書く
 - 最後に「構成の全体像は画像にまとめました。」と書く
 - 例:
 保存必須。AI開発環境の全体像です。
-Claudeが司令塔、Cursorが実装、GitHubが記録。
+Claude 3.7 Sonnetが要約、Claude Codeが修正、Gemini 2.5 FlashがJSON生成。
 構成の全体像は画像にまとめました。 #Claude
 
 【体系図データのルール】
 - title: 「AI開発環境の体系図」「Web制作の自動化ワークフロー図」のように。22文字以内
-- owner.title: 「オーナー / ユーザー」など。14文字以内
+- owner.title: 「オーナー」など。14文字以内。スラッシュ禁止
 - owner.detail: 「指示・最終判断」など。12文字以内
 - roles.left / center / right:
   - title: 役割名。12文字以内。例「設計・レビュー役」「司令塔・実行役」「実装・開発役」
-  - tools: 実在ツール名。18文字以内。例「ChatGPT / Figma」「Claude」「Cursor / GitHub」
+  - tools: AIモデル名またはツール名を1つだけ。22文字以内。例「GPT-4o」「Claude 3.7 Sonnet」「Claude Code」
 - arrows.leftToCenter / centerToRight / rightToCenter: 矢印ラベル。8文字以内。例「レビュー依頼」「実装委託」「結果報告」
 - layers: ちょうど3件。上から 1.記録・管理 2.共有・連携 3.実行・作業場
   - title: 10文字以内
-  - tools: 実在ツール名。20文字以内
-  - detail: 短い説明。16文字以内
+  - tools: ツール名を1つだけ。22文字以内。例「Notion」「GitHub Actions」「Vercel」
+  - detail: 具体的な作業名・数字・ファイル名。22文字以内。例「毎日9時に自動実行」「PRでESLintを実行」
   - tag: 右端タグ。6文字以内
-- leftSidebar: 3カテゴリ。各 category 8文字以内、tools は実在ツール名を2〜4個、各12文字以内
-- rightSidebar.helpers: 補助ツールを3〜4個。各12文字以内
-- rightSidebar.points: 運用ポイントまたは定期実行ジョブを3件。各16文字以内
-- footer: 運用のまとめ・引き継ぎ方針を1行。36文字以内
-- legend は固定でよい。通常運用 / 参照 / 自動連携
+- leftSidebar: 3カテゴリ。各 category 8文字以内、tools は実在ツール名を2〜4個、各18文字以内。各要素は1ツールのみ
+- rightSidebar.helpers: 補助ツールを3〜4個。各18文字以内。各要素は1ツールのみ
+- rightSidebar.points: 運用ポイントまたは定期実行ジョブを3件。各22文字以内。数字・時刻・ファイル名を入れる
+- footer: 運用のまとめ・引き継ぎ方針を1行。36文字以内。抽象語だけで終わらせない
 - 1文字だけ次の行に落ちる長い単語は使わない
 
 【出力形式】
@@ -209,11 +219,11 @@ Claudeが司令塔、Cursorが実装、GitHubが記録。
   "postText": "投稿するテキスト",
   "graphic": {
     "title": "AI開発環境の体系図",
-    "owner": { "title": "オーナー / ユーザー", "detail": "指示・最終判断" },
+    "owner": { "title": "オーナー", "detail": "指示・最終判断" },
     "roles": {
-      "left": { "title": "設計・レビュー役", "tools": "ChatGPT / Figma" },
-      "center": { "title": "司令塔・実行役", "tools": "Claude" },
-      "right": { "title": "実装・開発役", "tools": "Cursor / GitHub" }
+      "left": { "title": "設計・レビュー役", "tools": "GPT-4o" },
+      "center": { "title": "司令塔・実行役", "tools": "Claude 3.7 Sonnet" },
+      "right": { "title": "実装・開発役", "tools": "Claude Code" }
     },
     "arrows": {
       "leftToCenter": "レビュー依頼",
@@ -221,20 +231,20 @@ Claudeが司令塔、Cursorが実装、GitHubが記録。
       "rightToCenter": "結果報告"
     },
     "layers": [
-      { "title": "記録・管理", "tools": "Notion / GitHub", "detail": "仕様と履歴を残す", "tag": "正本" },
-      { "title": "共有・連携", "tools": "Slack / Drive", "detail": "関係者へ共有する", "tag": "連携" },
-      { "title": "実行・作業場", "tools": "Cursor / Vercel", "detail": "実装して公開する", "tag": "実行" }
+      { "title": "記録・管理", "tools": "Notion", "detail": "仕様書を1箇所に集約", "tag": "正本" },
+      { "title": "共有・連携", "tools": "GitHub Actions", "detail": "PR作成時にESLint実行", "tag": "連携" },
+      { "title": "実行・作業場", "tools": "Vercel", "detail": "main更新で自動公開", "tag": "実行" }
     ],
     "leftSidebar": [
-      { "category": "生成AI", "tools": ["ChatGPT", "Claude", "Gemini"] },
-      { "category": "開発", "tools": ["Cursor", "GitHub"] },
-      { "category": "保管", "tools": ["Notion", "Drive"] }
+      { "category": "生成AI", "tools": ["Claude 3.7 Sonnet", "Gemini 2.5 Flash", "GPT-4o"] },
+      { "category": "開発", "tools": ["Claude Code", "GitHub Actions"] },
+      { "category": "保管", "tools": ["Notion", "NotebookLM"] }
     ],
     "rightSidebar": {
-      "helpers": ["Figma", "Canva", "Slack"],
-      "points": ["毎朝PRを確認", "金曜にNotion更新", "公開前に差分確認"]
+      "helpers": ["NotebookLM", "Figma", "Slack"],
+      "points": ["毎日9時に自動実行", "PR作成時にESLint実行", ".cursorrulesで規約統一"]
     },
-    "footer": "判断は人が行い、実装と記録はツールへ渡す"
+    "footer": "毎日9時にActionsが動き、人は最終判断だけ行う"
   }
 }
 `;
@@ -331,7 +341,7 @@ function normalizeGraphic(graphic) {
   return {
     title: clipText(graphic.title),
     owner: {
-      title: clipText(owner.title || 'オーナー / ユーザー'),
+      title: clipText(owner.title || 'オーナー'),
       detail: clipText(owner.detail || '指示・最終判断'),
     },
     roles: {
@@ -385,6 +395,10 @@ function flattenGraphicText(graphic) {
   ].join(' ');
 }
 
+function hasSlashJoin(value) {
+  return /\S\s*\/\s*\S/.test(String(value || ''));
+}
+
 function assertTopicAllowed(postText, graphic) {
   const combined = `${postText} ${flattenGraphicText(graphic)}`;
   if (BANNED_TOPIC_PATTERN.test(combined)) {
@@ -392,6 +406,33 @@ function assertTopicAllowed(postText, graphic) {
   }
   if (ABSTRACT_PATTERN.test(combined)) {
     throw new Error('抽象的な表現が含まれています');
+  }
+
+  const toolFields = [
+    graphic.owner.title,
+    graphic.roles.left.tools,
+    graphic.roles.center.tools,
+    graphic.roles.right.tools,
+    ...graphic.layers.map((layer) => layer.tools),
+    ...graphic.leftSidebar.flatMap((group) => group.tools),
+    ...graphic.rightSidebar.helpers,
+  ];
+  if (toolFields.some(hasSlashJoin)) {
+    throw new Error('ツール名のスラッシュ併記は禁止です');
+  }
+
+  const aiNames = new Set((combined.match(new RegExp(AI_NAME_PATTERN.source, 'gi')) || []).map((name) => name.toLowerCase()));
+  if (aiNames.size < 3) {
+    throw new Error('具体的なAIツール・モデル名が3つ未満です');
+  }
+
+  const specificText = [
+    ...graphic.layers.map((layer) => layer.detail),
+    ...graphic.rightSidebar.points,
+    graphic.footer,
+  ].join(' ');
+  if (!/\d|毎日|時|PR|\.cursorrules|ファイル|ルール/.test(specificText)) {
+    throw new Error('層または運用ポイントに数字・作業名・ファイル名がありません');
   }
 }
 
@@ -520,8 +561,8 @@ function buildArchitectureSvg(graphic) {
   )).join('');
 
   const pointItems = graphic.rightSidebar.points.map((point, index) => {
-    const lines = wrapLine(point, 12);
-    return svgLines(lines, 1068, 392 + index * 52, 20, `fill="#92400e" font-size="14" font-family="${FONT_STACK}"`);
+    const lines = wrapLine(point, 14);
+    return svgLines(lines, 1068, 392 + index * 56, 20, `fill="#92400e" font-size="13" font-family="${FONT_STACK}"`);
   }).join('');
 
   const roleBoxes = [
@@ -531,7 +572,7 @@ function buildArchitectureSvg(graphic) {
   ].map((box) => `
     <rect x="${box.x}" y="168" width="200" height="108" rx="16" fill="${box.fill}" stroke="${box.stroke}" stroke-width="2"/>
     ${svgLines(wrapLine(box.role.title, 10), box.x + 14, 204, 22, `fill="${box.title}" font-size="16" font-weight="700" font-family="${FONT_STACK}"`)}
-    ${svgLines(wrapLine(box.role.tools, 16), box.x + 14, 248, 20, `fill="${box.tools}" font-size="14" font-weight="700" font-family="${FONT_STACK}"`)}
+    ${svgLines(wrapLine(box.role.tools, 18), box.x + 14, 248, 20, `fill="${box.tools}" font-size="13" font-weight="700" font-family="${FONT_STACK}"`)}
   `).join('');
 
   const layers = graphic.layers.map((layer, index) => {
@@ -542,7 +583,7 @@ function buildArchitectureSvg(graphic) {
       <text x="304" y="${y + 58}" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700" font-family="${FONT_STACK}">${layer.num}</text>
       <text x="340" y="${y + 38}" fill="#0f172a" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(layer.title)}</text>
       <text x="340" y="${y + 64}" fill="#1e3a8a" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(layer.tools)}</text>
-      <text x="340" y="${y + 88}" fill="#334155" font-size="14" font-family="${FONT_STACK}">${escapeXml(layer.detail)}</text>
+      <text x="340" y="${y + 88}" fill="#334155" font-size="13" font-family="${FONT_STACK}">${escapeXml(layer.detail)}</text>
       <rect x="912" y="${y + 36}" width="88" height="32" rx="16" fill="#ffffff"/>
       <text x="956" y="${y + 58}" text-anchor="middle" fill="${layerAccents[index]}" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(layer.tag)}</text>
       ${index < 2 ? drawVArrow(640, y + 104, y + 128, '#64748b') : ''}
@@ -566,8 +607,8 @@ function buildArchitectureSvg(graphic) {
   <rect x="20" y="88" width="228" height="640" rx="18" fill="#ffffff" stroke="#e2e8f0"/>
   <rect x="20" y="88" width="228" height="52" rx="18" fill="#0f172a"/>
   <rect x="20" y="118" width="228" height="22" fill="#0f172a"/>
-  <text x="40" y="110" fill="#ffffff" font-size="13" font-weight="700" font-family="${FONT_STACK}">接続サービス / 利用ツール</text>
-  <text x="40" y="128" fill="#cbd5e1" font-size="12" font-family="${FONT_STACK}">一覧</text>
+  <text x="40" y="110" fill="#ffffff" font-size="13" font-weight="700" font-family="${FONT_STACK}">接続サービス一覧</text>
+  <text x="40" y="128" fill="#cbd5e1" font-size="12" font-family="${FONT_STACK}">利用ツール</text>
   ${leftGroups}
 
   <rect x="1032" y="88" width="228" height="640" rx="18" fill="#ffffff" stroke="#e2e8f0"/>
@@ -679,11 +720,11 @@ async function run() {
 function previewSample() {
   return {
     title: 'AI開発環境の体系図',
-    owner: { title: 'オーナー / ユーザー', detail: '指示・最終判断' },
+    owner: { title: 'オーナー', detail: '指示・最終判断' },
     roles: {
-      left: { title: '設計・レビュー役', tools: 'ChatGPT / Figma' },
-      center: { title: '司令塔・実行役', tools: 'Claude' },
-      right: { title: '実装・開発役', tools: 'Cursor / GitHub' },
+      left: { title: '設計・レビュー役', tools: 'GPT-4o' },
+      center: { title: '司令塔・実行役', tools: 'Claude 3.7 Sonnet' },
+      right: { title: '実装・開発役', tools: 'Claude Code' },
     },
     arrows: {
       leftToCenter: 'レビュー依頼',
@@ -691,20 +732,20 @@ function previewSample() {
       rightToCenter: '結果報告',
     },
     layers: [
-      { title: '記録・管理', tools: 'Notion / GitHub', detail: '仕様と履歴を残す', tag: '正本' },
-      { title: '共有・連携', tools: 'Slack / Drive', detail: '関係者へ共有する', tag: '連携' },
-      { title: '実行・作業場', tools: 'Cursor / Vercel', detail: '実装して公開する', tag: '実行' },
+      { title: '記録・管理', tools: 'Notion', detail: '仕様書を1箇所に集約', tag: '正本' },
+      { title: '共有・連携', tools: 'GitHub Actions', detail: 'PR作成時にESLint実行', tag: '連携' },
+      { title: '実行・作業場', tools: 'Vercel', detail: 'main更新で自動公開', tag: '実行' },
     ],
     leftSidebar: [
-      { category: '生成AI', tools: ['ChatGPT', 'Claude', 'Gemini'] },
-      { category: '開発', tools: ['Cursor', 'GitHub', 'Vercel'] },
-      { category: '保管', tools: ['Notion', 'Google Drive'] },
+      { category: '生成AI', tools: ['Claude 3.7 Sonnet', 'Gemini 2.5 Flash', 'GPT-4o'] },
+      { category: '開発', tools: ['Claude Code', 'GitHub Actions'] },
+      { category: '保管', tools: ['Notion', 'NotebookLM'] },
     ],
     rightSidebar: {
-      helpers: ['Figma', 'Canva', 'Slack'],
-      points: ['毎朝PRを確認', '金曜にNotion更新', '公開前に差分確認'],
+      helpers: ['NotebookLM', 'Figma', 'Slack'],
+      points: ['毎日9時に自動実行', 'PR作成時にESLint実行', '.cursorrulesで規約統一'],
     },
-    footer: '判断は人が行い、実装と記録はツールへ渡す',
+    footer: '毎日9時にActionsが動き、人は最終判断だけ行う',
   };
 }
 
