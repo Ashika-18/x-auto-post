@@ -42,13 +42,8 @@ const GENRES = [
     label: 'AIエージェント・最新テクノロジーのトレンド解説',
     searchQuery: 'AIエージェント 最新テクノロジー トレンド 話題',
   },
-  {
-    id: 'excel',
-    label: 'Excel / スプレッドシートの関数・時短テクニック',
-    searchQuery: 'Excel スプレッドシート 新機能 関数 時短 最新',
-  },
 ];
-const BANNED_TOPIC_PATTERN = /PCショートカット|Windowsのキー操作|ショートカットキーだけ|Windowsショートカット|キーボードショートカット集/i;
+const BANNED_TOPIC_PATTERN = /Excel|スプレッドシート|表計算|Google.?Sheets|PCショートカット|Windowsのキー操作|ショートカットキーだけ|Windowsショートカット|キーボードショートカット集/i;
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_MODEL = 'gemini-2.0-flash';
 const SEARCH_RETRY_WAIT_MS = 4000;
@@ -114,11 +109,7 @@ function selectGenre(now = new Date()) {
     jst.getUTCMonth(),
     jst.getUTCDate(),
   ) / 86400000);
-  const mainGenres = GENRES.filter((genre) => genre.id !== 'excel');
-  if (dayNumber % 6 === 5) {
-    return GENRES.find((genre) => genre.id === 'excel');
-  }
-  return mainGenres[dayNumber % mainGenres.length];
+  return GENRES[dayNumber % GENRES.length];
 }
 
 async function fetchTrendNotes(genre) {
@@ -127,7 +118,7 @@ Google検索を使って、直近でXやWebで話題・バズっている「${ge
 検索の起点: ${genre.searchQuery}
 
 定番の操作説明より、今話題の新しい機能・ツール・ワークフローを優先してください。
-PCショートカットやWindowsのキー操作だけの話題は除外してください。
+Excel・スプレッドシート・PCショートカットの話題は出力しないこと。
 
 出力は次の短いメモだけにしてください。
 - 話題の機能・ツール名
@@ -165,7 +156,7 @@ PCショートカットやWindowsのキー操作だけの話題は除外して�
   }
 
   console.error('トレンド検索を使えなかったため、指定ジャンルだけで生成します:', lastError && lastError.message);
-  return '検索結果なし。指定ジャンルの中で、定番すぎない新しい機能・ツール・ワークフローを優先すること。';
+  return '検索結果なし。指定ジャンルの中で、定番すぎない新しい機能・ツール・ワークフローを優先すること。Excel・スプレッドシート・PCショートカットの話題は出力しないこと。';
 }
 
 async function generatePost() {
@@ -186,9 +177,10 @@ ${trendNotes}
 定番のショートカット紹介ではなく、直近で話題の新しい機能・ツール・ワークフローを優先してください。
 
 【禁止事項】
+- Excel・スプレッドシート・PCショートカットの話題は出力しないこと
 - 「PCショートカット」「Windowsのキー操作」だけの回は作らない
 - 12枠の大半をキーボード操作やショートカットにしない
-- Excel / スプレッドシート以外のジャンルなのに、Excel関数やWindowsキー操作へ逃げない
+- 表計算ソフトの関数やWindowsキー操作へ逃げない
 
 【投稿本文のルール】
 - 140文字以内（ハッシュタグは1個まで）
@@ -355,7 +347,7 @@ function assertTopicAllowed(postText, graphic) {
   ].join(' ');
 
   if (BANNED_TOPIC_PATTERN.test(combined)) {
-    throw new Error('禁止テーマ（PCショートカット / Windowsのキー操作）が含まれています');
+    throw new Error('禁止テーマ（Excel / スプレッドシート / PCショートカット）が含まれています');
   }
 
   const shortcutItems = graphic.items.filter((item) => item.visualType === 'shortcut_key').length;
@@ -383,7 +375,7 @@ function clipText(value) {
 
 function inferVisualType(text) {
   const value = String(text || '');
-  if (/検索|抽出|絞り|XLOOKUP|VLOOKUP|フィルタ/i.test(value)) return 'search_box';
+  if (/検索|抽出|絞り|フィルタ/i.test(value)) return 'search_box';
   if (/時間|件|効果|比較|速い|短縮/.test(value)) return 'bar_chart';
   if (/プロンプト|指示|要約|依頼/.test(value)) return 'prompt_diff';
   if (/完了|状態|判定|OK|未/.test(value)) return 'status_badge';
@@ -715,20 +707,20 @@ async function run() {
 
 function previewSample() {
   return {
-    title: '時短できるExcelテク 12選',
+    title: '最新Claude活用術 12選',
     items: [
-      { title: '重複の削除', visualType: 'table_change', beforeLabel: '重複あり', afterLabel: '一意', catchCopy: '同じ行を一瞬で消せる' },
-      { title: 'XLOOKUP', visualType: 'search_box', beforeLabel: '商品ID', afterLabel: '単価表示', catchCopy: '隣の列をすぐ取り出せる' },
-      { title: '条件付き集計', visualType: 'bar_chart', beforeLabel: '手作業', afterLabel: '関数', catchCopy: '半日の集計が一瞬で終わる' },
-      { title: '指示の具体化', visualType: 'prompt_diff', beforeLabel: '要約して', afterLabel: '3行で', catchCopy: '欲しい形で答えが返る' },
-      { title: 'フィルター', visualType: 'shortcut_key', beforeLabel: '一覧操作', afterLabel: 'Ctrl+Shift+L', catchCopy: '絞り込みを一瞬で出せる' },
-      { title: '入力規則', visualType: 'status_badge', beforeLabel: '自由入力', afterLabel: '選択式', catchCopy: '表記ゆれを最初から防ぐ' },
-      { title: '空白行削除', visualType: 'table_change', beforeLabel: '空白あり', afterLabel: '詰める', catchCopy: '抜けた行をまとめて消す' },
-      { title: '部分一致検索', visualType: 'search_box', beforeLabel: '東京', afterLabel: '該当行', catchCopy: 'あいまい検索ですぐ出る' },
-      { title: '作業時間比較', visualType: 'bar_chart', beforeLabel: '30分', afterLabel: '3分', catchCopy: '同じ集計が短時間で終わる' },
-      { title: '出力形式指定', visualType: 'prompt_diff', beforeLabel: '書いて', afterLabel: '表で', catchCopy: '欲しい形で結果が返る' },
-      { title: '置換の確認', visualType: 'status_badge', beforeLabel: '未確認', afterLabel: '反映済', catchCopy: '直し漏れをその場で防ぐ' },
-      { title: 'ウィンドウ枠', visualType: 'table_change', beforeLabel: '見出し消', afterLabel: '固定', catchCopy: '長い表でも項目が見える' },
+      { title: '役割を固定', visualType: 'prompt_diff', beforeLabel: '要約して', afterLabel: '編集者で', catchCopy: '欲しい視点で答えが返る' },
+      { title: '社内検索', visualType: 'search_box', beforeLabel: '議事録', afterLabel: '要点抽出', catchCopy: '必要な情報をすぐ拾える' },
+      { title: '作業時間比較', visualType: 'bar_chart', beforeLabel: '30分', afterLabel: '5分', catchCopy: '下書き作りが短時間で終わる' },
+      { title: '比較表で出す', visualType: 'table_change', beforeLabel: '長文', afterLabel: '比較表', catchCopy: '違いが一目で分かる' },
+      { title: 'トーン指定', visualType: 'status_badge', beforeLabel: '曖昧', afterLabel: '丁寧', catchCopy: '相手に合う文面になる' },
+      { title: '出力形式指定', visualType: 'prompt_diff', beforeLabel: '書いて', afterLabel: '箇条書き', catchCopy: '欲しい形で結果が返る' },
+      { title: '資料の要約', visualType: 'search_box', beforeLabel: '長文', afterLabel: '3行要約', catchCopy: '読む時間を大きく減らせる' },
+      { title: '修正前後比較', visualType: 'bar_chart', beforeLabel: '手直し', afterLabel: '一発', catchCopy: '推敲の往復が減る' },
+      { title: '手順の分解', visualType: 'table_change', beforeLabel: '一塊', afterLabel: '手順化', catchCopy: '作業の抜け漏れが減る' },
+      { title: '確認ステータス', visualType: 'status_badge', beforeLabel: '未確認', afterLabel: '確認済', catchCopy: '直し漏れをその場で防ぐ' },
+      { title: '前提条件追加', visualType: 'prompt_diff', beforeLabel: '考えて', afterLabel: '条件付き', catchCopy: '的外れな回答が減る' },
+      { title: '再利用メモ化', visualType: 'table_change', beforeLabel: '都度依頼', afterLabel: '型化', catchCopy: '同じ指示を何度も使える' },
     ],
   };
 }
