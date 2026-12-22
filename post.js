@@ -9,41 +9,33 @@ function getAi() {
   return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 }
 
-const SLIDE_WIDTH = 1200;
-const SLIDE_HEIGHT = 1500;
-const ITEM_COUNT = 12;
+const SLIDE_WIDTH = 1280;
+const SLIDE_HEIGHT = 800;
 const FONT_STACK = "'Noto Sans CJK JP', 'Noto Sans JP', sans-serif";
-const VISUAL_TYPES = [
-  'table_change',
-  'search_box',
-  'bar_chart',
-  'prompt_diff',
-  'shortcut_key',
-  'status_badge',
-];
 const GENRES = [
   {
-    id: 'ai_prompt',
-    label: '生成AI（ChatGPT / Claude / Gemini）の最新神プロンプト・活用術',
-    searchQuery: 'ChatGPT Claude Gemini 最新 プロンプト 活用術 話題',
+    id: 'ai_dev',
+    label: 'AI活用・開発環境',
+    searchQuery: 'AI開発環境 ChatGPT Claude Cursor GitHub ワークフロー 最新',
   },
   {
-    id: 'web_design',
-    label: 'Web制作・デザイン・UI/UXの現場で使える小技・便利ツール',
-    searchQuery: 'Web制作 デザイン UI UX 便利ツール 最新 話題',
+    id: 'web_publish',
+    label: 'Web制作・公開フロー',
+    searchQuery: 'Web制作 Figma WordPress 公開フロー 自動化 最新',
   },
   {
-    id: 'workspace',
-    label: 'Notion / Slack / Google Workspace などの業務効率化・自動化',
-    searchQuery: 'Notion Slack Google Workspace 業務効率化 自動化 最新',
+    id: 'indie_auto',
+    label: '個人開発・自動化',
+    searchQuery: '個人開発 GitHub Actions Notion 自動化 最新',
   },
   {
-    id: 'ai_agent',
-    label: 'AIエージェント・最新テクノロジーのトレンド解説',
-    searchQuery: 'AIエージェント 最新テクノロジー トレンド 話題',
+    id: 'sns_content',
+    label: 'SNS運用・コンテンツ制作',
+    searchQuery: 'SNS運用 コンテンツ制作 Canva Notion 自動化 最新',
   },
 ];
 const BANNED_TOPIC_PATTERN = /Excel|スプレッドシート|表計算|Google.?Sheets|PCショートカット|Windowsのキー操作|ショートカットキーだけ|Windowsショートカット|キーボードショートカット集/i;
+const ABSTRACT_PATTERN = /効率化|最適化|シナジー|意識改革|成果が10倍/;
 const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_MODEL = 'gemini-2.0-flash';
 const SEARCH_RETRY_WAIT_MS = 4000;
@@ -123,7 +115,7 @@ Excel・スプレッドシート・PCショートカットの話題は出力し�
 出力は次の短いメモだけにしてください。
 - 話題の機能・ツール名
 - 何が新しいか
-- すぐ使える具体例を8〜12個
+- すぐ使える具体例を6〜10個
 `;
 
   let lastError;
@@ -172,45 +164,43 @@ async function generatePost() {
 【トレンド参照メモ】
 ${trendNotes}
 
-投稿本文と、保存版チートシート用の図解データを作ってください。
-図解は1テーマを縦に解説する文章カードではなく、12個のテクニックを一目で見比べられる高密度な図鑑にしてください。
-定番のショートカット紹介ではなく、直近で話題の新しい機能・ツール・ワークフローを優先してください。
+投稿本文と、実務の全体像が1枚で分かる体系図（アーキテクチャ図 / ワークフロー構成図）のデータを作ってください。
+同じサイズのカードを並べるチートシートにはしないでください。
 
 【禁止事項】
 - Excel・スプレッドシート・PCショートカットの話題は出力しないこと
-- 「PCショートカット」「Windowsのキー操作」だけの回は作らない
-- 12枠の大半をキーボード操作やショートカットにしない
-- 表計算ソフトの関数やWindowsキー操作へ逃げない
+- 「効率化」「最適化」「シナジー」などの抽象語だけで役割やツールを説明しない
+- 必ず実在する具体的なツール名・サービス名を入れる（例: ChatGPT, Claude, Cursor, GitHub, Notion, Figma, WordPress, Slack, Canva）
 
 【投稿本文のルール】
 - 140文字以内（ハッシュタグは1個まで）
-- 1行目は「保存必須。知らないと損する〇〇12選まとめ」のように、保存を促す強いフックにする
-- 続けて代表的な3〜4個だけを短く紹介する
-- 最後に「一覧は画像にまとめました。」と書く
-- 12個すべてを本文に並べない
-- 数式や長い手順は本文に詰め込まない
-- 「意識が大事」「成果が10倍」などの抽象的な精神論は書かない
+- 1行目で体系図のテーマが分かるフックを入れる
+- 司令塔・役割分担・データの流れを短く書く
+- 最後に「構成の全体像は画像にまとめました。」と書く
 - 例:
-保存必須。知らないと損するClaude活用12選まとめ
-役割固定 / 比較表 / 下書き自動化 / 校正指示
-一覧は画像にまとめました。 #Claude
+保存必須。AI開発環境の全体像です。
+Claudeが司令塔、Cursorが実装、GitHubが記録。
+構成の全体像は画像にまとめました。 #Claude
 
-【図解データのルール】
-- title: 「最新Claude活用術 12選」「Notion自動化 12選」のように、今回のジャンルが分かる大見出し。20文字以内
-- items: ちょうど12件
-- 各 item.title: 10文字以内。例「役割を固定」「比較表で出す」「下書き自動化」
-- 各 item.visualType: 次から内容に合うものを1つ
-  - table_change: 表やセルの変化を見せるとき
-  - search_box: 検索・抽出・絞り込みのとき
-  - bar_chart: 時間・件数・効果の差を見せるとき
-  - prompt_diff: ダメな指示と良い指示を比べるとき
-  - shortcut_key: どうしてもキー操作を見せるとき
-  - status_badge: 状態・判定・完了/未完了を見せるとき
-- visualType は table_change / search_box / bar_chart / prompt_diff / status_badge を中心に、最低4種類を混ぜる
-- shortcut_key は1画像につき最大2件まで。連続させない。0件でもよい
-- beforeLabel / afterLabel: ミニ図解に入れる超短い文字列や数値。各6文字以内。shortcut_key の afterLabel だけは Ctrl+Shift+L のように14文字以内
-- catchCopy: 15〜18文字以内のメリット文。例「半日の集計が一瞬で終わる」「100箇所の変更も一瞬」
-- 1文字だけ次の行に落ちる長い単語や文は使わない
+【体系図データのルール】
+- title: 「AI開発環境の体系図」「Web制作の自動化ワークフロー図」のように。22文字以内
+- owner.title: 「オーナー / ユーザー」など。14文字以内
+- owner.detail: 「指示・最終判断」など。12文字以内
+- roles.left / center / right:
+  - title: 役割名。12文字以内。例「設計・レビュー役」「司令塔・実行役」「実装・開発役」
+  - tools: 実在ツール名。18文字以内。例「ChatGPT / Figma」「Claude」「Cursor / GitHub」
+- arrows.leftToCenter / centerToRight / rightToCenter: 矢印ラベル。8文字以内。例「レビュー依頼」「実装委託」「結果報告」
+- layers: ちょうど3件。上から 1.記録・管理 2.共有・連携 3.実行・作業場
+  - title: 10文字以内
+  - tools: 実在ツール名。20文字以内
+  - detail: 短い説明。16文字以内
+  - tag: 右端タグ。6文字以内
+- leftSidebar: 3カテゴリ。各 category 8文字以内、tools は実在ツール名を2〜4個、各12文字以内
+- rightSidebar.helpers: 補助ツールを3〜4個。各12文字以内
+- rightSidebar.points: 運用ポイントまたは定期実行ジョブを3件。各16文字以内
+- footer: 運用のまとめ・引き継ぎ方針を1行。36文字以内
+- legend は固定でよい。通常運用 / 参照 / 自動連携
+- 1文字だけ次の行に落ちる長い単語は使わない
 
 【出力形式】
 次のJSONだけを出力してください。前置き、解説、Markdownのコードフェンスは不要です。
@@ -218,16 +208,33 @@ ${trendNotes}
 {
   "postText": "投稿するテキスト",
   "graphic": {
-    "title": "最新Claude活用術 12選",
-    "items": [
-      {
-        "title": "役割を固定",
-        "visualType": "prompt_diff",
-        "beforeLabel": "要約して",
-        "afterLabel": "編集者で",
-        "catchCopy": "欲しい視点で答えが返る"
-      }
-    ]
+    "title": "AI開発環境の体系図",
+    "owner": { "title": "オーナー / ユーザー", "detail": "指示・最終判断" },
+    "roles": {
+      "left": { "title": "設計・レビュー役", "tools": "ChatGPT / Figma" },
+      "center": { "title": "司令塔・実行役", "tools": "Claude" },
+      "right": { "title": "実装・開発役", "tools": "Cursor / GitHub" }
+    },
+    "arrows": {
+      "leftToCenter": "レビュー依頼",
+      "centerToRight": "実装委託",
+      "rightToCenter": "結果報告"
+    },
+    "layers": [
+      { "title": "記録・管理", "tools": "Notion / GitHub", "detail": "仕様と履歴を残す", "tag": "正本" },
+      { "title": "共有・連携", "tools": "Slack / Drive", "detail": "関係者へ共有する", "tag": "連携" },
+      { "title": "実行・作業場", "tools": "Cursor / Vercel", "detail": "実装して公開する", "tag": "実行" }
+    ],
+    "leftSidebar": [
+      { "category": "生成AI", "tools": ["ChatGPT", "Claude", "Gemini"] },
+      { "category": "開発", "tools": ["Cursor", "GitHub"] },
+      { "category": "保管", "tools": ["Notion", "Drive"] }
+    ],
+    "rightSidebar": {
+      "helpers": ["Figma", "Canva", "Slack"],
+      "points": ["毎朝PRを確認", "金曜にNotion更新", "公開前に差分確認"]
+    },
+    "footer": "判断は人が行い、実装と記録はツールへ渡す"
   }
 }
 `;
@@ -287,84 +294,6 @@ function parseGeneratedPayload(raw) {
   return { postText, graphic };
 }
 
-function normalizeGraphic(graphic) {
-  if (!graphic || typeof graphic !== 'object') {
-    throw new Error('図解データがありません');
-  }
-
-  const items = Array.isArray(graphic.items) ? graphic.items.slice(0, ITEM_COUNT) : [];
-  if (items.length !== ITEM_COUNT) {
-    throw new Error('図解データの items は12件必要です');
-  }
-
-  const normalizedItems = items.map((item, index) => {
-    const title = clipText(item.title);
-    const beforeLabel = clipText(item.beforeLabel);
-    const afterLabel = clipText(item.afterLabel);
-    return {
-      num: index + 1,
-      title,
-      visualType: VISUAL_TYPES.includes(item.visualType)
-        ? item.visualType
-        : inferVisualType(`${title} ${beforeLabel} ${afterLabel}`),
-      beforeLabel,
-      afterLabel,
-      catchCopy: clipText(item.catchCopy),
-    };
-  });
-
-  return {
-    title: clipText(graphic.title),
-    items: rebalanceVisualTypes(normalizedItems),
-  };
-}
-
-function rebalanceVisualTypes(items) {
-  let shortcutCount = 0;
-  const balanced = items.map((item, index) => {
-    if (item.visualType !== 'shortcut_key') return item;
-    const prevIsShortcut = index > 0 && items[index - 1].visualType === 'shortcut_key';
-    shortcutCount += 1;
-    if (shortcutCount <= 2 && !prevIsShortcut) return item;
-    return {
-      ...item,
-      visualType: inferVisualType(`${item.title} ${item.beforeLabel} ${item.afterLabel}`.replace(/ショートカット|Ctrl|Alt|キー/gi, '')),
-    };
-  });
-
-  const uniqueTypes = new Set(balanced.map((item) => item.visualType));
-  if (uniqueTypes.size < 4) {
-    throw new Error('visualType の種類が不足しています');
-  }
-  return balanced;
-}
-
-function assertTopicAllowed(postText, graphic) {
-  const combined = [
-    postText,
-    graphic.title,
-    ...graphic.items.flatMap((item) => [item.title, item.beforeLabel, item.afterLabel, item.catchCopy]),
-  ].join(' ');
-
-  if (BANNED_TOPIC_PATTERN.test(combined)) {
-    throw new Error('禁止テーマ（Excel / スプレッドシート / PCショートカット）が含まれています');
-  }
-
-  const shortcutItems = graphic.items.filter((item) => item.visualType === 'shortcut_key').length;
-  if (shortcutItems > 2) {
-    throw new Error('shortcut_key が多すぎます');
-  }
-
-  for (let index = 1; index < graphic.items.length; index += 1) {
-    if (
-      graphic.items[index].visualType === 'shortcut_key'
-      && graphic.items[index - 1].visualType === 'shortcut_key'
-    ) {
-      throw new Error('shortcut_key が連続しています');
-    }
-  }
-}
-
 function clipText(value) {
   const text = String(value || '').trim();
   if (!text) {
@@ -373,13 +302,97 @@ function clipText(value) {
   return text;
 }
 
-function inferVisualType(text) {
-  const value = String(text || '');
-  if (/検索|抽出|絞り|フィルタ/i.test(value)) return 'search_box';
-  if (/時間|件|効果|比較|速い|短縮/.test(value)) return 'bar_chart';
-  if (/プロンプト|指示|要約|依頼/.test(value)) return 'prompt_diff';
-  if (/完了|状態|判定|OK|未/.test(value)) return 'status_badge';
-  return 'table_change';
+function clipList(values, min, max) {
+  const list = Array.isArray(values)
+    ? values.map((value) => String(value || '').trim()).filter(Boolean).slice(0, max)
+    : [];
+  if (list.length < min) {
+    throw new Error('図解データの一覧項目が不足しています');
+  }
+  return list;
+}
+
+function normalizeGraphic(graphic) {
+  if (!graphic || typeof graphic !== 'object') {
+    throw new Error('図解データがありません');
+  }
+
+  const roles = graphic.roles || {};
+  const arrows = graphic.arrows || {};
+  const owner = graphic.owner || {};
+  const rightSidebar = graphic.rightSidebar || {};
+  const layers = Array.isArray(graphic.layers) ? graphic.layers.slice(0, 3) : [];
+  const leftSidebar = Array.isArray(graphic.leftSidebar) ? graphic.leftSidebar.slice(0, 3) : [];
+
+  if (layers.length !== 3 || leftSidebar.length !== 3) {
+    throw new Error('体系図の layers または leftSidebar が不足しています');
+  }
+
+  return {
+    title: clipText(graphic.title),
+    owner: {
+      title: clipText(owner.title || 'オーナー / ユーザー'),
+      detail: clipText(owner.detail || '指示・最終判断'),
+    },
+    roles: {
+      left: { title: clipText(roles.left && roles.left.title), tools: clipText(roles.left && roles.left.tools) },
+      center: { title: clipText(roles.center && roles.center.title), tools: clipText(roles.center && roles.center.tools) },
+      right: { title: clipText(roles.right && roles.right.title), tools: clipText(roles.right && roles.right.tools) },
+    },
+    arrows: {
+      leftToCenter: clipText(arrows.leftToCenter || 'レビュー依頼'),
+      centerToRight: clipText(arrows.centerToRight || '実装委託'),
+      rightToCenter: clipText(arrows.rightToCenter || '結果報告'),
+    },
+    layers: layers.map((layer, index) => ({
+      num: index + 1,
+      title: clipText(layer.title),
+      tools: clipText(layer.tools),
+      detail: clipText(layer.detail),
+      tag: clipText(layer.tag),
+    })),
+    leftSidebar: leftSidebar.map((group) => ({
+      category: clipText(group.category),
+      tools: clipList(group.tools, 2, 4),
+    })),
+    rightSidebar: {
+      helpers: clipList(rightSidebar.helpers, 3, 4),
+      points: clipList(rightSidebar.points, 3, 3),
+    },
+    footer: clipText(graphic.footer),
+  };
+}
+
+function flattenGraphicText(graphic) {
+  return [
+    graphic.title,
+    graphic.owner.title,
+    graphic.owner.detail,
+    graphic.roles.left.title,
+    graphic.roles.left.tools,
+    graphic.roles.center.title,
+    graphic.roles.center.tools,
+    graphic.roles.right.title,
+    graphic.roles.right.tools,
+    graphic.arrows.leftToCenter,
+    graphic.arrows.centerToRight,
+    graphic.arrows.rightToCenter,
+    ...graphic.layers.flatMap((layer) => [layer.title, layer.tools, layer.detail, layer.tag]),
+    ...graphic.leftSidebar.flatMap((group) => [group.category, ...group.tools]),
+    ...graphic.rightSidebar.helpers,
+    ...graphic.rightSidebar.points,
+    graphic.footer,
+  ].join(' ');
+}
+
+function assertTopicAllowed(postText, graphic) {
+  const combined = `${postText} ${flattenGraphicText(graphic)}`;
+  if (BANNED_TOPIC_PATTERN.test(combined)) {
+    throw new Error('禁止テーマ（Excel / スプレッドシート / PCショートカット）が含まれています');
+  }
+  if (ABSTRACT_PATTERN.test(combined)) {
+    throw new Error('抽象的な表現が含まれています');
+  }
 }
 
 function escapeXml(value) {
@@ -400,7 +413,7 @@ function isKanji(value) {
 }
 
 function wrapLine(text, maxChars) {
-  const tokens = String(text || '').match(/[A-Za-z0-9]+(?:[._'+-][A-Za-z0-9]+)*|\s+|[^A-Za-z0-9\s]/g) || [];
+  const tokens = String(text || '').match(/[A-Za-z0-9]+(?:[._'+/-][A-Za-z0-9]+)*|\s+|[^A-Za-z0-9\s]/g) || [];
   const lines = [];
   let current = '';
 
@@ -468,169 +481,127 @@ function svgLines(lines, x, y, lineHeight, attrs) {
   )).join('');
 }
 
-function shortLabel(value, maxChars) {
-  const chars = [...String(value || '')];
-  return chars.slice(0, maxChars).join('');
-}
-
-function drawArrow(x, y) {
+function drawHArrow(x1, x2, y, color) {
+  const dir = x2 >= x1 ? 1 : -1;
+  const tip = x2;
+  const base = x2 - dir * 10;
   return `
-    <path d="M${x} ${y} L${x + 28} ${y}" stroke="#f97316" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <polygon points="${x + 28},${y - 8} ${x + 42},${y} ${x + 28},${y + 8}" fill="#f97316"/>
+    <line x1="${x1}" y1="${y}" x2="${base}" y2="${y}" stroke="${color}" stroke-width="3"/>
+    <polygon points="${tip},${y} ${base},${y - 6} ${base},${y + 6}" fill="${color}"/>
   `;
 }
 
-function drawMiniTable(x, y, label, tone) {
-  const header = tone === 'after' ? '#1d4ed8' : '#94a3b8';
-  const fill = tone === 'after' ? '#dbeafe' : '#fee2e2';
-  const stroke = tone === 'after' ? '#93c5fd' : '#fecaca';
-  const text = shortLabel(label, 6);
+function drawVArrow(x, y1, y2, color) {
   return `
-    <rect x="${x}" y="${y}" width="108" height="86" rx="10" fill="#ffffff" stroke="${stroke}" stroke-width="2"/>
-    <rect x="${x}" y="${y}" width="108" height="22" rx="10" fill="${header}"/>
-    <rect x="${x}" y="${y + 12}" width="108" height="10" fill="${header}"/>
-    <text x="${x + 54}" y="${y + 16}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700" font-family="${FONT_STACK}">${tone === 'after' ? 'After' : 'Before'}</text>
-    <rect x="${x + 8}" y="${y + 30}" width="42" height="18" fill="${fill}" stroke="${stroke}"/>
-    <rect x="${x + 50}" y="${y + 30}" width="50" height="18" fill="${fill}" stroke="${stroke}"/>
-    <rect x="${x + 8}" y="${y + 48}" width="42" height="18" fill="#ffffff" stroke="${stroke}"/>
-    <rect x="${x + 50}" y="${y + 48}" width="50" height="18" fill="#ffffff" stroke="${stroke}"/>
-    <text x="${x + 54}" y="${y + 80}" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="700" font-family="${FONT_STACK}">${escapeXml(text)}</text>
+    <line x1="${x}" y1="${y1}" x2="${x}" y2="${y2 - 10}" stroke="${color}" stroke-width="3"/>
+    <polygon points="${x},${y2} ${x - 6},${y2 - 10} ${x + 6},${y2 - 10}" fill="${color}"/>
   `;
 }
 
-function drawVisual(item, x, y, width, height) {
-  const cx = x + width / 2;
-  const cy = y + height / 2;
-  const before = shortLabel(item.beforeLabel, 6);
-  const after = shortLabel(item.afterLabel, 6);
-
-  if (item.visualType === 'search_box') {
-    return `
-      <rect x="${x + 16}" y="${y + 18}" width="${width - 32}" height="40" rx="20" fill="#ffffff" stroke="#93c5fd" stroke-width="3"/>
-      <circle cx="${x + 40}" cy="${y + 38}" r="8" fill="none" stroke="#1d4ed8" stroke-width="3"/>
-      <line x1="${x + 46}" y1="${y + 44}" x2="${x + 54}" y2="${y + 52}" stroke="#1d4ed8" stroke-width="3" stroke-linecap="round"/>
-      <text x="${x + 64}" y="${y + 44}" fill="#0f172a" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      ${drawArrow(cx - 20, y + 82)}
-      <rect x="${x + 48}" y="${y + 104}" width="${width - 96}" height="44" rx="12" fill="#ecfdf5" stroke="#34d399" stroke-width="2"/>
-      <text x="${cx}" y="${y + 132}" text-anchor="middle" fill="#047857" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
-    `;
-  }
-
-  if (item.visualType === 'bar_chart') {
-    const leftBarX = x + 58;
-    const rightBarX = x + width - 112;
-    return `
-      <line x1="${x + 28}" y1="${y + 132}" x2="${x + width - 28}" y2="${y + 132}" stroke="#cbd5e1" stroke-width="3"/>
-      <rect x="${leftBarX}" y="${y + 72}" width="54" height="60" rx="8" fill="#fca5a5"/>
-      <rect x="${rightBarX}" y="${y + 28}" width="54" height="104" rx="8" fill="#2563eb"/>
-      <text x="${leftBarX + 27}" y="${y + 154}" text-anchor="middle" fill="#b91c1c" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      <text x="${rightBarX + 27}" y="${y + 154}" text-anchor="middle" fill="#1d4ed8" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
-    `;
-  }
-
-  if (item.visualType === 'prompt_diff') {
-    const boxW = 118;
-    return `
-      <rect x="${x + 10}" y="${y + 22}" width="${boxW}" height="108" rx="14" fill="#fff1f2" stroke="#fb7185" stroke-width="2"/>
-      <text x="${x + 10 + boxW / 2}" y="${y + 46}" text-anchor="middle" fill="#be123c" font-size="13" font-weight="700" font-family="${FONT_STACK}">Before</text>
-      <text x="${x + 10 + boxW / 2}" y="${y + 84}" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      ${drawArrow(cx - 20, cy)}
-      <rect x="${x + width - boxW - 10}" y="${y + 22}" width="${boxW}" height="108" rx="14" fill="#eff6ff" stroke="#60a5fa" stroke-width="2"/>
-      <text x="${x + width - boxW / 2 - 10}" y="${y + 46}" text-anchor="middle" fill="#1d4ed8" font-size="13" font-weight="700" font-family="${FONT_STACK}">After</text>
-      <text x="${x + width - boxW / 2 - 10}" y="${y + 84}" text-anchor="middle" fill="#0f172a" font-size="16" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
-    `;
-  }
-
-  if (item.visualType === 'shortcut_key') {
-    const keys = String(item.afterLabel || item.beforeLabel)
-      .split(/[+＋\s]/)
-      .map((key) => key.trim())
-      .filter(Boolean)
-      .slice(0, 3);
-    const shown = keys.length ? keys : [after];
-    const keyWidth = 62;
-    const gap = 14;
-    const total = shown.length * keyWidth + (shown.length - 1) * gap;
-    const startX = cx - total / 2;
-    const keySvg = shown.map((key, index) => {
-      const kx = startX + index * (keyWidth + gap);
-      return `
-        <rect x="${kx}" y="${y + 46}" width="${keyWidth}" height="52" rx="10" fill="#0f172a"/>
-        <rect x="${kx + 3}" y="${y + 49}" width="${keyWidth - 6}" height="40" rx="8" fill="#1e293b"/>
-        <text x="${kx + keyWidth / 2}" y="${y + 75}" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(shortLabel(key, 5))}</text>
-        ${index < shown.length - 1 ? `<text x="${kx + keyWidth + 7}" y="${y + 76}" text-anchor="middle" fill="#f97316" font-size="18" font-weight="700" font-family="${FONT_STACK}">+</text>` : ''}
-      `;
-    }).join('');
-    return `
-      <text x="${cx}" y="${y + 28}" text-anchor="middle" fill="#64748b" font-size="14" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      ${keySvg}
-      <text x="${cx}" y="${y + 128}" text-anchor="middle" fill="#1d4ed8" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(item.afterLabel)}</text>
-    `;
-  }
-
-  if (item.visualType === 'status_badge') {
-    return `
-      <rect x="${x + 12}" y="${y + 52}" width="118" height="52" rx="26" fill="#fee2e2"/>
-      <circle cx="${x + 34}" cy="${y + 78}" r="10" fill="#ef4444"/>
-      <text x="${x + 78}" y="${y + 84}" text-anchor="middle" fill="#b91c1c" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(before)}</text>
-      ${drawArrow(cx - 20, y + 78)}
-      <rect x="${x + width - 130}" y="${y + 52}" width="118" height="52" rx="26" fill="#dcfce7"/>
-      <circle cx="${x + width - 108}" cy="${y + 78}" r="10" fill="#16a34a"/>
-      <text x="${x + width - 64}" y="${y + 84}" text-anchor="middle" fill="#166534" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(after)}</text>
-    `;
-  }
-
-  return `
-    ${drawMiniTable(x + 18, y + 28, before, 'before')}
-    ${drawArrow(cx - 20, y + 70)}
-    ${drawMiniTable(x + width - 126, y + 28, after, 'after')}
-  `;
-}
-
-function buildCheatsheetSvg(graphic) {
+function buildArchitectureSvg(graphic) {
   const titleLines = wrapLine(graphic.title, 18);
-  const gridTop = 156;
-  const gridLeft = 24;
-  const gapX = 12;
-  const gapY = 12;
-  const cols = 3;
-  const cardWidth = Math.floor((SLIDE_WIDTH - gridLeft * 2 - gapX * (cols - 1)) / cols);
-  const cardHeight = 318;
-  const accents = ['#2563eb', '#f97316', '#dc2626', '#0f766e', '#7c3aed', '#0369a1', '#c2410c', '#1d4ed8', '#be123c', '#047857', '#6d28d9', '#0e7490'];
+  const footerLines = wrapLine(graphic.footer, 36);
+  const layerColors = ['#dbeafe', '#dcfce7', '#ffedd5'];
+  const layerAccents = ['#2563eb', '#16a34a', '#ea580c'];
 
-  const cards = graphic.items.map((item, index) => {
-    const col = index % cols;
-    const row = Math.floor(index / cols);
-    const x = gridLeft + col * (cardWidth + gapX);
-    const y = gridTop + row * (cardHeight + gapY);
-    const accent = accents[index];
-    const catchLines = wrapLine(item.catchCopy, 14);
-    const numLabel = String(item.num).padStart(2, '0');
+  const leftGroups = graphic.leftSidebar.map((group, index) => {
+    const y = 168 + index * 168;
+    const tools = group.tools.map((tool, toolIndex) => (
+      `<text x="44" y="${y + 58 + toolIndex * 24}" fill="#334155" font-size="15" font-family="${FONT_STACK}">・${escapeXml(tool)}</text>`
+    )).join('');
     return `
-      <rect x="${x}" y="${y}" width="${cardWidth}" height="${cardHeight}" rx="18" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
-      <rect x="${x}" y="${y}" width="8" height="${cardHeight}" rx="4" fill="${accent}"/>
-      <rect x="${x + 20}" y="${y + 16}" width="42" height="28" rx="14" fill="${accent}"/>
-      <text x="${x + 41}" y="${y + 36}" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700" font-family="${FONT_STACK}">${numLabel}</text>
-      <text x="${x + 70}" y="${y + 36}" fill="#0f172a" font-size="20" font-weight="700" font-family="${FONT_STACK}">${escapeXml(item.title)}</text>
-      ${drawVisual(item, x + 12, y + 50, cardWidth - 24, 190)}
-      ${svgLines(catchLines, x + 22, y + 268, 22, `fill="#334155" font-size="16" font-weight="700" font-family="${FONT_STACK}"`)}
+      <text x="40" y="${y + 28}" fill="#1d4ed8" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(group.category)}</text>
+      ${tools}
+    `;
+  }).join('');
+
+  const helperItems = graphic.rightSidebar.helpers.map((tool, index) => (
+    `<text x="1068" y="${188 + index * 26}" fill="#166534" font-size="15" font-family="${FONT_STACK}">・${escapeXml(tool)}</text>`
+  )).join('');
+
+  const pointItems = graphic.rightSidebar.points.map((point, index) => {
+    const lines = wrapLine(point, 12);
+    return svgLines(lines, 1068, 392 + index * 52, 20, `fill="#92400e" font-size="14" font-family="${FONT_STACK}"`);
+  }).join('');
+
+  const roleBoxes = [
+    { x: 256, role: graphic.roles.left, fill: '#ffffff', title: '#0f172a', tools: '#2563eb', stroke: '#93c5fd' },
+    { x: 540, role: graphic.roles.center, fill: '#0f172a', title: '#ffffff', tools: '#fdba74', stroke: '#0f172a' },
+    { x: 824, role: graphic.roles.right, fill: '#ffffff', title: '#0f172a', tools: '#2563eb', stroke: '#93c5fd' },
+  ].map((box) => `
+    <rect x="${box.x}" y="168" width="200" height="108" rx="16" fill="${box.fill}" stroke="${box.stroke}" stroke-width="2"/>
+    ${svgLines(wrapLine(box.role.title, 10), box.x + 14, 204, 22, `fill="${box.title}" font-size="16" font-weight="700" font-family="${FONT_STACK}"`)}
+    ${svgLines(wrapLine(box.role.tools, 16), box.x + 14, 248, 20, `fill="${box.tools}" font-size="14" font-weight="700" font-family="${FONT_STACK}"`)}
+  `).join('');
+
+  const layers = graphic.layers.map((layer, index) => {
+    const y = 318 + index * 128;
+    return `
+      <rect x="256" y="${y}" width="768" height="104" rx="16" fill="${layerColors[index]}" stroke="${layerAccents[index]}" stroke-width="2"/>
+      <circle cx="304" cy="${y + 52}" r="20" fill="${layerAccents[index]}"/>
+      <text x="304" y="${y + 58}" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700" font-family="${FONT_STACK}">${layer.num}</text>
+      <text x="340" y="${y + 38}" fill="#0f172a" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml(layer.title)}</text>
+      <text x="340" y="${y + 64}" fill="#1e3a8a" font-size="15" font-weight="700" font-family="${FONT_STACK}">${escapeXml(layer.tools)}</text>
+      <text x="340" y="${y + 88}" fill="#334155" font-size="14" font-family="${FONT_STACK}">${escapeXml(layer.detail)}</text>
+      <rect x="912" y="${y + 36}" width="88" height="32" rx="16" fill="#ffffff"/>
+      <text x="956" y="${y + 58}" text-anchor="middle" fill="${layerAccents[index]}" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(layer.tag)}</text>
+      ${index < 2 ? drawVArrow(640, y + 104, y + 128, '#64748b') : ''}
     `;
   }).join('');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" viewBox="0 0 ${SLIDE_WIDTH} ${SLIDE_HEIGHT}">
   <rect width="${SLIDE_WIDTH}" height="${SLIDE_HEIGHT}" fill="#f8fafc"/>
-  <rect x="0" y="0" width="${SLIDE_WIDTH}" height="136" fill="#0f172a"/>
-  <rect x="0" y="136" width="${SLIDE_WIDTH}" height="8" fill="#f97316"/>
-  <text x="32" y="46" fill="#fdba74" font-size="18" font-weight="700" font-family="${FONT_STACK}">保存版チートシート</text>
-  ${svgLines(titleLines, 32, 100, 36, `fill="#ffffff" font-size="34" font-weight="700" font-family="${FONT_STACK}"`)}
-  ${cards}
-  <text x="1168" y="1480" text-anchor="end" fill="#64748b" font-size="18" font-weight="700" font-family="${FONT_STACK}">${escapeXml('@Usagino63（AshikaWorks）')}</text>
+  ${svgLines(titleLines, 28, 48, 32, `fill="#0f172a" font-size="28" font-weight="700" font-family="${FONT_STACK}"`)}
+
+  <rect x="860" y="16" width="392" height="58" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+  <line x1="876" y1="36" x2="916" y2="36" stroke="#0f172a" stroke-width="3"/>
+  <text x="924" y="41" fill="#334155" font-size="13" font-family="${FONT_STACK}">通常運用</text>
+  <line x1="1000" y1="36" x2="1040" y2="36" stroke="#2563eb" stroke-width="3" stroke-dasharray="6 4"/>
+  <text x="1048" y="41" fill="#334155" font-size="13" font-family="${FONT_STACK}">参照</text>
+  <line x1="1104" y1="36" x2="1144" y2="36" stroke="#ea580c" stroke-width="3"/>
+  <text x="1152" y="41" fill="#334155" font-size="13" font-family="${FONT_STACK}">自動連携</text>
+  <text x="876" y="62" fill="#64748b" font-size="12" font-family="${FONT_STACK}">矢印の意味</text>
+
+  <rect x="20" y="88" width="228" height="640" rx="18" fill="#ffffff" stroke="#e2e8f0"/>
+  <rect x="20" y="88" width="228" height="52" rx="18" fill="#0f172a"/>
+  <rect x="20" y="118" width="228" height="22" fill="#0f172a"/>
+  <text x="40" y="110" fill="#ffffff" font-size="13" font-weight="700" font-family="${FONT_STACK}">接続サービス / 利用ツール</text>
+  <text x="40" y="128" fill="#cbd5e1" font-size="12" font-family="${FONT_STACK}">一覧</text>
+  ${leftGroups}
+
+  <rect x="1032" y="88" width="228" height="640" rx="18" fill="#ffffff" stroke="#e2e8f0"/>
+  <rect x="1048" y="108" width="196" height="168" rx="14" fill="#ecfdf5" stroke="#86efac"/>
+  <text x="1068" y="136" fill="#166534" font-size="15" font-weight="700" font-family="${FONT_STACK}">補助ツール</text>
+  ${helperItems}
+  <rect x="1048" y="292" width="196" height="412" rx="14" fill="#fffbeb" stroke="#fcd34d"/>
+  <text x="1068" y="320" fill="#92400e" font-size="15" font-weight="700" font-family="${FONT_STACK}">運用のポイント</text>
+  <text x="1068" y="342" fill="#b45309" font-size="13" font-family="${FONT_STACK}">定期実行ジョブ</text>
+  ${pointItems}
+
+  <rect x="530" y="96" width="220" height="52" rx="26" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="640" y="118" text-anchor="middle" fill="#1d4ed8" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml(graphic.owner.title)}</text>
+  <text x="640" y="138" text-anchor="middle" fill="#334155" font-size="13" font-family="${FONT_STACK}">${escapeXml(graphic.owner.detail)}</text>
+  ${drawVArrow(640, 148, 168, '#2563eb')}
+
+  ${roleBoxes}
+  ${drawHArrow(456, 540, 214, '#0f172a')}
+  <text x="498" y="204" text-anchor="middle" fill="#0f172a" font-size="11" font-family="${FONT_STACK}">${escapeXml(graphic.arrows.leftToCenter)}</text>
+  ${drawHArrow(740, 824, 214, '#ea580c')}
+  <text x="782" y="204" text-anchor="middle" fill="#ea580c" font-size="11" font-family="${FONT_STACK}">${escapeXml(graphic.arrows.centerToRight)}</text>
+  ${drawHArrow(824, 740, 250, '#2563eb')}
+  <text x="782" y="272" text-anchor="middle" fill="#2563eb" font-size="11" font-family="${FONT_STACK}">${escapeXml(graphic.arrows.rightToCenter)}</text>
+
+  ${layers}
+
+  <rect x="0" y="744" width="${SLIDE_WIDTH}" height="56" fill="#ffedd5"/>
+  ${svgLines(footerLines, 28, 778, 22, `fill="#9a3412" font-size="16" font-weight="700" font-family="${FONT_STACK}"`)}
+  <text x="1252" y="778" text-anchor="end" fill="#9a3412" font-size="14" font-weight="700" font-family="${FONT_STACK}">${escapeXml('@Usagino63（AshikaWorks）')}</text>
 </svg>`;
 }
 
 async function generateSlidePng(graphic) {
-  const svg = buildCheatsheetSvg(graphic);
+  const svg = buildArchitectureSvg(graphic);
   try {
     return await sharp(Buffer.from(svg)).png().toBuffer();
   } catch (error) {
@@ -707,21 +678,33 @@ async function run() {
 
 function previewSample() {
   return {
-    title: '最新Claude活用術 12選',
-    items: [
-      { title: '役割を固定', visualType: 'prompt_diff', beforeLabel: '要約して', afterLabel: '編集者で', catchCopy: '欲しい視点で答えが返る' },
-      { title: '社内検索', visualType: 'search_box', beforeLabel: '議事録', afterLabel: '要点抽出', catchCopy: '必要な情報をすぐ拾える' },
-      { title: '作業時間比較', visualType: 'bar_chart', beforeLabel: '30分', afterLabel: '5分', catchCopy: '下書き作りが短時間で終わる' },
-      { title: '比較表で出す', visualType: 'table_change', beforeLabel: '長文', afterLabel: '比較表', catchCopy: '違いが一目で分かる' },
-      { title: 'トーン指定', visualType: 'status_badge', beforeLabel: '曖昧', afterLabel: '丁寧', catchCopy: '相手に合う文面になる' },
-      { title: '出力形式指定', visualType: 'prompt_diff', beforeLabel: '書いて', afterLabel: '箇条書き', catchCopy: '欲しい形で結果が返る' },
-      { title: '資料の要約', visualType: 'search_box', beforeLabel: '長文', afterLabel: '3行要約', catchCopy: '読む時間を大きく減らせる' },
-      { title: '修正前後比較', visualType: 'bar_chart', beforeLabel: '手直し', afterLabel: '一発', catchCopy: '推敲の往復が減る' },
-      { title: '手順の分解', visualType: 'table_change', beforeLabel: '一塊', afterLabel: '手順化', catchCopy: '作業の抜け漏れが減る' },
-      { title: '確認ステータス', visualType: 'status_badge', beforeLabel: '未確認', afterLabel: '確認済', catchCopy: '直し漏れをその場で防ぐ' },
-      { title: '前提条件追加', visualType: 'prompt_diff', beforeLabel: '考えて', afterLabel: '条件付き', catchCopy: '的外れな回答が減る' },
-      { title: '再利用メモ化', visualType: 'table_change', beforeLabel: '都度依頼', afterLabel: '型化', catchCopy: '同じ指示を何度も使える' },
+    title: 'AI開発環境の体系図',
+    owner: { title: 'オーナー / ユーザー', detail: '指示・最終判断' },
+    roles: {
+      left: { title: '設計・レビュー役', tools: 'ChatGPT / Figma' },
+      center: { title: '司令塔・実行役', tools: 'Claude' },
+      right: { title: '実装・開発役', tools: 'Cursor / GitHub' },
+    },
+    arrows: {
+      leftToCenter: 'レビュー依頼',
+      centerToRight: '実装委託',
+      rightToCenter: '結果報告',
+    },
+    layers: [
+      { title: '記録・管理', tools: 'Notion / GitHub', detail: '仕様と履歴を残す', tag: '正本' },
+      { title: '共有・連携', tools: 'Slack / Drive', detail: '関係者へ共有する', tag: '連携' },
+      { title: '実行・作業場', tools: 'Cursor / Vercel', detail: '実装して公開する', tag: '実行' },
     ],
+    leftSidebar: [
+      { category: '生成AI', tools: ['ChatGPT', 'Claude', 'Gemini'] },
+      { category: '開発', tools: ['Cursor', 'GitHub', 'Vercel'] },
+      { category: '保管', tools: ['Notion', 'Google Drive'] },
+    ],
+    rightSidebar: {
+      helpers: ['Figma', 'Canva', 'Slack'],
+      points: ['毎朝PRを確認', '金曜にNotion更新', '公開前に差分確認'],
+    },
+    footer: '判断は人が行い、実装と記録はツールへ渡す',
   };
 }
 
@@ -729,7 +712,7 @@ async function preview() {
   const graphic = normalizeGraphic(previewSample());
   const outputDir = path.join(__dirname, 'preview');
   fs.mkdirSync(outputDir, { recursive: true });
-  const outputPath = path.join(outputDir, 'infographic-cheatsheet.png');
+  const outputPath = path.join(outputDir, 'infographic-architecture.png');
   const imageBuffer = await generateSlidePng(graphic);
   fs.writeFileSync(outputPath, imageBuffer);
   console.log('保存先:', outputPath);
